@@ -52,15 +52,15 @@
   }
 
   .font-mario {
-    font-family: var(--font-mario), sans-serif;
+    font-family: 'Press Start 2P', 'Silkscreen', monospace;
   }
 
   .font-steve {
-    font-family: var(--font-steve), sans-serif;
+    font-family: 'Silkscreen', 'Press Start 2P', monospace;
   }
 
   .font-pac {
-    font-family: var(--font-pac), monospace;
+    font-family: 'Press Start 2P', 'Silkscreen', monospace;
   }
 
 
@@ -535,4 +535,59 @@ body {
   .scroll-indicator-dot {
     transition: none;
   }
+}
+
+/* ==========================================
+   ARCADEVERSE SPRITE & COIN ANIMATIONS
+========================================== */
+
+@keyframes avatarIdle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes avatarRun {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes avatarClimb {
+  0% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(3deg);
+  }
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+}
+
+@keyframes coinSpin {
+  0%, 100% {
+    transform: scaleX(1) translateY(0);
+  }
+  50% {
+    transform: scaleX(0.4) translateY(-3px);
+  }
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
