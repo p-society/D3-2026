@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import { FEST_CONFIG } from "@/lib/d3fest.config";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";

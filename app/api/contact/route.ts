@@ -18,6 +18,32 @@ export async function POST(req: Request) {
       );
     }
 
+    const webhookUrl = process.env.CONTACT_WEBHOOK_URL;
+    if (!webhookUrl) {
+      return NextResponse.json(
+        { ok: false, error: "Contact delivery service is currently unavailable." },
+        { status: 503 }
+      );
+    }
+
+    const deliveryRes = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        email,
+        query,
+        receivedAt: new Date().toISOString(),
+      }),
+    });
+
+    if (!deliveryRes.ok) {
+      return NextResponse.json(
+        { ok: false, error: "Failed to deliver message. Please try again later." },
+        { status: 502 }
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       receivedAt: new Date().toISOString(),

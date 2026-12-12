@@ -424,7 +424,6 @@ export const PARTNERS_DATA: PartnerProfile[] = [
         label: "LinkedIn",
         url: "https://www.linkedin.com/company/tech-society-iiitbh/",
       },
-      { label: "X / Twitter", url: "https://x.com/techsociiitbh" },
       { label: "Instagram", url: "https://instagram.com/d3fest.iiitbh" },
     ],
   },
@@ -445,8 +444,7 @@ export const PARTNERS_DATA: PartnerProfile[] = [
       "Buildathon & MechLab.io",
     ],
     links: [
-      { label: "Fest Portal", url: "https://d3fest.techsoc-iiitbbsr.com" },
-      { label: "Email", url: "mailto:tech-society@iiit-bh.ac.in" },
+      { label: "Instagram", url: "https://www.instagram.com/tars_iiit_bbsr/" },
     ],
   },
   {

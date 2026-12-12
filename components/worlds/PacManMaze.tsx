@@ -286,6 +286,13 @@ function MiniGhostBadge({ color }: { color: string }) {
   );
 }
 
+const CATEGORY_GHOST_COLORS: Record<string, string> = {
+  Ceremonies: "#ffb8ff",
+  "Workshops & Tech Talk": "#ffb852",
+  "Tech events": "#00ffff",
+  "Robotics (Tars) events": "#ff0000",
+};
+
 export function PacManMaze() {
   const { state, collectCoin, discoverGhost, toggleSavedEvent } = usePlayer();
   const { playSfx } = useRetroAudio();
@@ -453,9 +460,15 @@ export function PacManMaze() {
   const resetFullGame = useCallback(() => {
     const built = buildPacMazeGrid();
     const entities = createInitialEntities(1);
-    const savedHigh = Number(
-      window.localStorage.getItem("pacman_d3_highscore") || "10000"
-    );
+    const savedHigh = (() => {
+      try {
+        const raw = window.localStorage.getItem("pacman_d3_highscore");
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 10000;
+      } catch {
+        return 10000;
+      }
+    })();
     gameRef.current = {
       grid: built.grid,
       tileSize: 24,
@@ -528,9 +541,15 @@ export function PacManMaze() {
   useEffect(() => {
     const built = buildPacMazeGrid();
     const entities = createInitialEntities(1);
-    const savedHigh = Number(
-      window.localStorage.getItem("pacman_d3_highscore") || "10000"
-    );
+    const savedHigh = (() => {
+      try {
+        const raw = window.localStorage.getItem("pacman_d3_highscore");
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 10000;
+      } catch {
+        return 10000;
+      }
+    })();
     queueMicrotask(() => setHudHighScore(savedHigh));
 
     gameRef.current = {
@@ -1321,13 +1340,6 @@ export function PacManMaze() {
   const bottomRow4 = filteredEvents.slice(10, 14);
   const bottomRow3 = filteredEvents.slice(14);
 
-  const CATEGORY_GHOST_COLORS: Record<string, string> = {
-    Ceremonies: "#ffb8ff",
-    "Workshops & Tech Talk": "#ffb852",
-    "Tech events": "#00ffff",
-    "Robotics (Tars) events": "#ff0000",
-  };
-
   const renderPacManCard = useCallback(
     (ev: EventItem, idx: number) => {
     const hype = EXAGGERATED_EVENT_LINES[ev.id];
@@ -1542,15 +1554,16 @@ export function PacManMaze() {
           </div>
         </div>
 
-        {/* ONE ROW OF EVENTS DIRECTLY ABOVE THE GAME */}
-        {topRowEvents.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-            {topRowCards}
-          </div>
-        )}
+        <div className="flex flex-col">
+          {/* ONE ROW OF EVENTS DIRECTLY ABOVE THE GAME (Below game on mobile) */}
+          {topRowEvents.length > 0 && (
+            <div className="order-2 xl:order-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              {topRowCards}
+            </div>
+          )}
 
-        {/* MIDDLE ROW: LEFT EVENTS + STRETCHED CENTERED 1980 PAC-MAN D3 GAME + RIGHT EVENTS */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center mb-6">
+          {/* MIDDLE ROW: LEFT EVENTS + STRETCHED CENTERED 1980 PAC-MAN D3 GAME + RIGHT EVENTS */}
+          <div className="order-1 xl:order-2 grid grid-cols-1 xl:grid-cols-12 gap-4 items-center mb-6">
           {/* Left Column (3 Events) */}
           <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 order-2 xl:order-1">
             {leftCards}
@@ -1583,7 +1596,9 @@ export function PacManMaze() {
                 onClick={() => {
                   if (powerPopupOpenRef.current) dismissPowerPopupAndResume();
                 }}
-                className="relative w-full aspect-square xl:aspect-auto xl:h-[clamp(380px,62vh,560px)] max-h-[62vh] bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden"
+                className={`relative w-full aspect-square xl:aspect-auto xl:h-[clamp(380px,62vh,560px)] max-h-[62vh] bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden ${
+                  gameStarted ? "touch-none" : "touch-pan-y"
+                }`}
               >
                 <canvas
                   ref={canvasRef}
@@ -1699,6 +1714,7 @@ export function PacManMaze() {
           <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 order-3">
             {rightCards}
           </div>
+        </div>
         </div>
 
         {/* BOTTOM EVENTS: 4-CARD ROW + CENTER-ALIGNED FINAL 3 CARDS */}

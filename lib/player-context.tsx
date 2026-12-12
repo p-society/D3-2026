@@ -108,7 +108,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const { setSoundEnabled, playSfx } = useRetroAudio();
   const playSfxRef = useRef(playSfx);
-  playSfxRef.current = playSfx;
+  useEffect(() => {
+    playSfxRef.current = playSfx;
+  }, [playSfx]);
 
   // Hydrate from localStorage + prefers-reduced-motion
   useEffect(() => {
@@ -158,18 +160,23 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           savedEventIds: Array.from(new Set(parsed.savedEventIds ?? [])),
           konamiUnlocked: Boolean(parsed.konamiUnlocked),
         };
-        setState(merged);
+        queueMicrotask(() => {
+          setState(merged);
+          setHydrated(true);
+        });
       } else {
-        setState((prev) => ({
-          ...prev,
-          reducedMotion: prefersReduced,
-          soundEnabled: false,
-        }));
+        queueMicrotask(() => {
+          setState((prev) => ({
+            ...prev,
+            reducedMotion: prefersReduced,
+            soundEnabled: false,
+          }));
+          setHydrated(true);
+        });
       }
     } catch {
       // Ignore storage errors
-    } finally {
-      setHydrated(true);
+      queueMicrotask(() => setHydrated(true));
     }
   }, []);
 

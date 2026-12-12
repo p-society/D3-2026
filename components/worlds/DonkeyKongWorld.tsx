@@ -1017,7 +1017,7 @@ export function DonkeyKongWorld() {
           className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
           style={getTierStyle(1)}
         >
-          <div className="w-full max-w-5xl max-h-[calc(100vh-5.5rem)] overflow-y-auto py-2">
+          <div className="w-full max-w-5xl py-2">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#06060b]/92 border-l-4 border-[#ff55a3] font-pixel text-[9px] text-[#ff55a3] mb-6 shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
               <ArrowUp className="w-3.5 h-3.5 text-[#ffe600]" />
               <span>05m // ASCENDING GIRDER PILLARS ({altitudeMeters}m)</span>
@@ -1081,7 +1081,7 @@ export function DonkeyKongWorld() {
           className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
           style={getTierStyle(2)}
         >
-          <div className="w-full max-w-5xl max-h-[calc(100vh-5.5rem)] overflow-y-auto py-2">
+          <div className="w-full max-w-5xl py-2">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
               <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#06060b]/92 border-l-4 border-[#ffe600] font-pixel text-[9px] text-[#ffe600] shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
                 <Trophy className="w-3.5 h-3.5" /> 10m // 2025 HIGH-SCORE BENCHMARKS
@@ -1129,7 +1129,7 @@ export function DonkeyKongWorld() {
           className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
           style={getTierStyle(3)}
         >
-          <div className="w-full max-w-5xl max-h-[calc(100vh-5.5rem)] overflow-y-auto py-2">
+          <div className="w-full max-w-5xl py-2">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#00e5ff] p-5 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
                 <p className="font-pixel text-[9px] text-[#00e5ff] flex items-center gap-2 mb-3">
@@ -1174,7 +1174,7 @@ export function DonkeyKongWorld() {
           className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
           style={getTierStyle(4)}
         >
-          <div className="w-full max-w-5xl max-h-[calc(100vh-5.5rem)] overflow-y-auto py-2">
+          <div className="w-full max-w-5xl py-2">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#ff55a3] p-5 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
                 <p className="font-pixel text-[9px] text-[#ffe600] mb-3">
@@ -1224,15 +1224,15 @@ export function DonkeyKongWorld() {
           className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
           style={getTierStyle(5)}
         >
-          <div className="w-full max-w-5xl py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#06060b]/92 border-l-4 border-[#ff55a3] font-pixel text-[9px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+          <div className="w-full max-w-5xl py-1 sm:py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 sm:mb-4">
+              <span className="inline-flex items-center gap-2 px-3 py-1 sm:py-1.5 bg-[#06060b]/92 border-l-4 border-[#ff55a3] font-pixel text-[8px] sm:text-[9px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
                 <Camera className="w-3.5 h-3.5 text-[#ffe600]" /> 22m // RETRO MEMORY HIGHLIGHTS
               </span>
               <CoinCollectible coinId="about-coin-3" amount={5} label="Hidden tower coin 3" />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center">
               <button
                 type="button"
                 onClick={() => {
@@ -1241,14 +1241,14 @@ export function DonkeyKongWorld() {
                 }}
                 className="lg:col-span-5 group text-left cursor-pointer focus:outline-none"
               >
-                <div className="bg-black border-4 border-[#ff55a3] group-hover:border-[#ffe600] p-2.5 shadow-[0_0_30px_rgba(255,85,163,0.4)] transition-colors">
-                  <div className="flex items-center justify-between px-1 pb-2 font-pixel text-[8px]">
+                <div className="bg-black border-4 border-[#ff55a3] group-hover:border-[#ffe600] p-2 sm:p-2.5 shadow-[0_0_30px_rgba(255,85,163,0.4)] transition-colors">
+                  <div className="flex items-center justify-between px-1 pb-1.5 sm:pb-2 font-pixel text-[7px] sm:text-[8px]">
                     <span className="text-[#00e5ff] animate-pulse">
                       ▶ TAPE #{String(featuredGalleryIdx + 1).padStart(2, "0")}
                     </span>
                     <span className="text-[#ffe600]">CLICK TO EXPAND</span>
                   </div>
-                  <div className="relative w-full aspect-[16/10] bg-black overflow-hidden">
+                  <div className="relative w-full aspect-[16/9] sm:aspect-[16/10] bg-black overflow-hidden">
                     <Image
                       src={featuredImg.src}
                       alt={featuredImg.title}
@@ -1257,13 +1257,13 @@ export function DonkeyKongWorld() {
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   </div>
-                  <p className="font-pixel text-[9px] text-white mt-2 truncate">
+                  <p className="font-pixel text-[8px] sm:text-[9px] text-white mt-1.5 sm:mt-2 truncate">
                     {featuredImg.title}
                   </p>
                 </div>
               </button>
 
-              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="lg:col-span-7 grid grid-cols-4 gap-2 sm:gap-3">
                 {GALLERY_IMAGES.map((img, i) => {
                   const isActive = i === featuredGalleryIdx;
                   return (
@@ -1278,7 +1278,7 @@ export function DonkeyKongWorld() {
                       }}
                       className={`group relative aspect-[4/3] bg-black border-2 overflow-hidden cursor-pointer transition-all duration-300 ${
                         isActive
-                          ? "border-[#ffe600] -translate-y-1.5 shadow-[0_8px_18px_rgba(255,230,0,0.45)]"
+                          ? "border-[#ffe600] -translate-y-1 sm:-translate-y-1.5 shadow-[0_8px_18px_rgba(255,230,0,0.45)]"
                           : "border-[#00e5ff]/60 hover:border-[#ffe600] hover:-translate-y-1"
                       }`}
                       style={{
@@ -1289,7 +1289,7 @@ export function DonkeyKongWorld() {
                         src={img.src}
                         alt={img.title}
                         fill
-                        sizes="(max-width: 768px) 50vw, 18vw"
+                        sizes="(max-width: 768px) 25vw, 18vw"
                         loading="lazy"
                         className="object-cover group-hover:scale-110 transition-transform duration-300"
                       />

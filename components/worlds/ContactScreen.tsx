@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FEST_CONFIG } from "@/lib/d3fest.config";
-import { CONTACT_COMMITTEES } from "@/lib/arcade-data";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";
 import { RetroFooter } from "@/components/retro-footer";
-import { Mail, Phone, MapPin, Send, Check, ExternalLink } from "lucide-react";
+import { Mail, MapPin, Send, Check, ExternalLink } from "lucide-react";
 
 function PixelHeart({ filled }: { filled: boolean }) {
   return (
@@ -44,6 +43,7 @@ export function ContactScreen() {
   const { playSfx } = useRetroAudio();
   const [choice, setChoice] = useState<"yes" | "no">("yes");
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [formData, setFormData] = useState({ name: "", email: "", query: "" });
 
   useEffect(() => {
@@ -63,21 +63,32 @@ export function ContactScreen() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     try {
-      await fetch("/api/contact", {
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setSubmitError(
+          data?.error ?? "Unable to send transmission. Please try again."
+        );
+        return;
+      }
+      playSfx("coin");
+      setSubmitted(true);
+      setTimeout(() => {
+        setSubmitted(false);
+        setFormData({ name: "", email: "", query: "" });
+      }, 4000);
     } catch {
-      // Fallback gracefully if offline
+      setSubmitError("Network error. Please check your connection and retry.");
     }
-    playSfx("coin");
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      setFormData({ name: "", email: "", query: "" });
-    }, 4000);
   };
 
   return (
@@ -270,9 +281,10 @@ export function ContactScreen() {
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setSubmitError(null);
+                      setFormData({ ...formData, name: e.target.value });
+                    }}
                     placeholder="Enter your name"
                     className="w-full bg-[#090514] border-2 border-white/20 px-3 py-2 text-white font-vt323 text-lg focus:border-[#00f0ff] outline-none"
                   />
@@ -285,9 +297,10 @@ export function ContactScreen() {
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setSubmitError(null);
+                      setFormData({ ...formData, email: e.target.value });
+                    }}
                     placeholder="player@example.com"
                     className="w-full bg-[#090514] border-2 border-white/20 px-3 py-2 text-white font-vt323 text-lg focus:border-[#00f0ff] outline-none"
                   />
@@ -300,13 +313,22 @@ export function ContactScreen() {
                     rows={4}
                     required
                     value={formData.query}
-                    onChange={(e) =>
-                      setFormData({ ...formData, query: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setSubmitError(null);
+                      setFormData({ ...formData, query: e.target.value });
+                    }}
                     placeholder="Write your query here..."
                     className="w-full bg-[#090514] border-2 border-white/20 px-3 py-2 text-white font-vt323 text-lg focus:border-[#00f0ff] outline-none"
                   />
                 </div>
+                {submitError && (
+                  <p
+                    role="alert"
+                    className="p-2.5 bg-red-950/80 border border-red-500 text-red-200 font-vt323 text-lg"
+                  >
+                    {submitError}
+                  </p>
+                )}
                 <button
                   type="submit"
                   className="w-full py-3 bg-[#00f0ff] hover:bg-[#00f0ff]/90 text-black font-pixel text-[10px] font-bold border-2 border-white cursor-pointer"

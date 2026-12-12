@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { Zap, Lock, Radio } from "lucide-react";
 
 const FLOATING_GLYPHS = [
@@ -156,6 +157,16 @@ export function MerchSection() {
                 <span className="mx-6 text-[#e11d48]">8-BIT COLLECTIBLES</span>
                 <span className="mx-6 text-[#16a34a]">INSERT COIN TO CONTINUE</span>
               </div>
+            </div>
+
+            {/* Continue to Sponsors */}
+            <div className="mt-8 flex justify-center">
+              <Link
+                href="/sponsors"
+                className="px-7 py-3.5 bg-[#0f172a] hover:bg-[#1e293b] text-[#ffe600] border-2 border-[#0f172a] shadow-[4px_4px_0_#f59e0b] font-pixel text-xs sm:text-sm transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              >
+                CONTINUE TO SPONSORS →
+              </Link>
             </div>
           </div>
         </div>

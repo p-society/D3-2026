@@ -15,7 +15,6 @@ import {
   ChevronDown,
   X,
   Map as MapIcon,
-  Monitor,
   CalendarDays,
   FileText,
 } from "lucide-react";
@@ -29,7 +28,7 @@ function getWorldForPath(pathname: string): WorldDefinition {
 export function GlobalHUD() {
   const pathname = usePathname();
   const currentWorld = getWorldForPath(pathname);
-  const { state, hydrated, setProfileOpen, visitWorld, toggleCrt } = usePlayer();
+  const { state, hydrated, setProfileOpen, visitWorld } = usePlayer();
   const { soundEnabled, toggleAudio, playSfx } = useRetroAudio();
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
 

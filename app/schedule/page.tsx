@@ -10,10 +10,8 @@ import {
   CalendarDays,
   Clock,
   MapPin,
-  Bookmark,
   Sparkles,
   ArrowRight,
-  Filter,
 } from "lucide-react";
 
 interface ScheduleSlot {
@@ -31,7 +29,7 @@ function assignDayAndSlot(ev: EventItem): ScheduleSlot {
 }
 
 export default function SchedulePage() {
-  const { state, toggleSavedEvent } = usePlayer();
+  const { state } = usePlayer();
   const { playSfx } = useRetroAudio();
   const [onlySaved, setOnlySaved] = useState(false);
 
