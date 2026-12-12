@@ -8,7 +8,6 @@ import { SPONSOR_WAVE_IDS } from "@/lib/arcade-data";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";
 import {
-  Rocket,
   Mail,
   ExternalLink,
   Sparkles,
@@ -18,11 +17,14 @@ import {
   ShieldAlert,
 } from "lucide-react";
 
-const GRID_COLS = 8;
-const GRID_ROWS = 4;
-const TOTAL_ENEMIES = GRID_COLS * GRID_ROWS; // 32 individual enemies covering the whole space
+// ============================================================================
+// EXACT 1978 SPACE INVADERS FORMATION (5 ROWS x 11 COLS)
+// ============================================================================
+const GRID_COLS = 11;
+const GRID_ROWS = 5;
+const TOTAL_ENEMIES = GRID_COLS * GRID_ROWS; // 55 classic invaders
 
-type AlienKind = "squid" | "ufo" | "bug" | "fighter";
+type AlienKind = "squid" | "crab_green" | "crab_cyan" | "octopus_magenta";
 
 interface EnemyCell {
   id: number;
@@ -35,16 +37,22 @@ const ENEMY_GRID: EnemyCell[] = Array.from({ length: TOTAL_ENEMIES }, (_, idx) =
   const row = Math.floor(idx / GRID_COLS);
   const col = idx % GRID_COLS;
   const kind: AlienKind =
-    row === 0 ? "squid" : row === 1 ? "ufo" : row === 2 ? "bug" : "fighter";
+    row === 0
+      ? "squid"
+      : row === 1
+      ? "crab_green"
+      : row === 2 || row === 3
+      ? "crab_cyan"
+      : "octopus_magenta";
   return { id: idx, row, col, kind };
 });
 
-// Collectible coins scattered inside the formation
+// Collectible coins hidden inside the 11x5 formation
 const SPACE_COINS = [
   { id: "sponsors-coin-a", row: 1, col: 2 },
-  { id: "sponsors-coin-b", row: 1, col: 5 },
-  { id: "sponsors-coin-c", row: 2, col: 1 },
-  { id: "sponsors-coin-d", row: 2, col: 6 },
+  { id: "sponsors-coin-b", row: 1, col: 8 },
+  { id: "sponsors-coin-c", row: 3, col: 3 },
+  { id: "sponsors-coin-d", row: 3, col: 7 },
 ];
 
 interface Bullet {
@@ -53,63 +61,73 @@ interface Bullet {
   yPct: number;
 }
 
-function PixelAlien({ kind }: { kind: AlienKind }) {
+function PixelAlien({
+  kind,
+  size = 30,
+}: {
+  kind: AlienKind;
+  size?: number;
+}) {
   if (kind === "squid") {
     return (
-      <svg viewBox="0 0 11 8" width={36} height={26} shapeRendering="crispEdges">
+      <svg
+        viewBox="0 0 8 8"
+        width={size}
+        height={Math.round(size * 0.85)}
+        shapeRendering="crispEdges"
+      >
         <path
-          d="M4 0h3v1H4V0zM3 1h5v1H3V1zM2 2h7v2H2V2zM3 3h1v1H3V3zm4 0h1v1H7V3zM1 4h9v1H1V4zM2 5h1v2H2V5zm3 0h1v2H5V5zm3 0h1v2H8V5zM1 7h1v1H1V7zm8 0h1v1H9V7z"
-          fill="#ef4444"
+          d="M3 0h2v1H3V0zM2 1h4v1H2V1zM1 2h6v1H1V2zM0 3h2v1H0V3zm3 0h2v1H3V3zm3 0h2v1H6V3zM0 4h8v1H0V4zM2 5h1v1H2V5zm3 0h1v1H5V5zM1 6h1v1H1V6zm2 0h2v1H3V6zm3 0h1v1H6V6zM0 7h1v1H0V7zm2 0h1v1H2V7zm3 0h1v1H5V7zm2 0h1v1H7V7z"
+          fill="#00ff00"
         />
-        <rect x="3" y="3" width="1" height="1" fill="#ffffff" />
-        <rect x="7" y="3" width="1" height="1" fill="#ffffff" />
       </svg>
     );
   }
-  if (kind === "ufo") {
+  if (kind === "crab_green" || kind === "crab_cyan") {
+    const color = kind === "crab_green" ? "#00ff00" : "#00ffff";
     return (
-      <svg viewBox="0 0 12 8" width={38} height={26} shapeRendering="crispEdges">
-        <rect x="4" y="0" width="4" height="2" fill="#38bdf8" />
-        <rect x="2" y="2" width="8" height="3" fill="#a855f7" />
-        <rect x="5" y="2" width="2" height="2" fill="#39ff14" />
-        <rect x="1" y="5" width="10" height="1" fill="#e2e8f0" />
-        <rect x="2" y="6" width="2" height="2" fill="#f97316" />
-        <rect x="8" y="6" width="2" height="2" fill="#f97316" />
-      </svg>
-    );
-  }
-  if (kind === "bug") {
-    return (
-      <svg viewBox="0 0 11 8" width={36} height={26} shapeRendering="crispEdges">
+      <svg
+        viewBox="0 0 11 8"
+        width={size}
+        height={Math.round(size * 0.78)}
+        shapeRendering="crispEdges"
+      >
         <path
           d="M2 0h1v1H2V0zm6 0h1v1H8V0zM3 1h1v1H3V1zm4 0h1v1H7V1zM2 2h7v1H2V2zM1 3h2v1H1V3zm3 0h3v1H4V3zm4 0h2v1H8V3zM0 4h11v1H0V4zM0 5h1v2H0V5zm2 0h7v1H2V5zm8 0h1v2h-1V5zM2 6h1v1H2V6zm6 0h1v1H8V6zM3 7h2v1H3V7zm3 0h2v1H6V7z"
-          fill="#22c55e"
+          fill={color}
         />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 10 8" width={34} height={26} shapeRendering="crispEdges">
-      <rect x="2" y="0" width="2" height="2" fill="#facc15" />
-      <rect x="6" y="0" width="2" height="2" fill="#facc15" />
-      <rect x="1" y="2" width="8" height="4" fill="#eab308" />
-      <rect x="3" y="3" width="1" height="1" fill="#0f172a" />
-      <rect x="6" y="3" width="1" height="1" fill="#0f172a" />
-      <rect x="0" y="6" width="10" height="2" fill="#fde047" />
+    <svg
+      viewBox="0 0 12 8"
+      width={size}
+      height={Math.round(size * 0.75)}
+      shapeRendering="crispEdges"
+    >
+      <path
+        d="M4 0h4v1H4V0zM1 1h10v1H1V1zM0 2h12v1H0V2zM0 3h3v1H0V3zm5 0h2v1H5V3zm4 0h3v1H9V3zM0 4h12v1H0V4zM3 5h2v1H3V5zm4 0h2v1H7V5zM2 6h2v1H2V6zm3 0h2v1H5V6zm3 0h2v1H8V6zM0 7h2v1H0V7zm10 0h2v1h-2V7z"
+        fill="#ff00ff"
+      />
     </svg>
   );
 }
 
+// Exact 1978 Cyan Cannon + Red Laser Tip from screenshot
 function PixelSpaceship() {
   return (
-    <svg viewBox="0 0 14 12" width={54} height={46} shapeRendering="crispEdges" aria-label="Spaceship">
-      <rect x="6" y="0" width="2" height="2" fill="#e2e8f0" />
-      <rect x="5" y="2" width="4" height="3" fill="#f8fafc" />
-      <rect x="6" y="3" width="2" height="2" fill="#38bdf8" />
-      <rect x="3" y="5" width="8" height="4" fill="#3b82f6" />
-      <rect x="1" y="7" width="12" height="3" fill="#2563eb" />
-      <rect x="5" y="6" width="4" height="3" fill="#ef4444" />
-      <rect x="6" y="10" width="2" height="2" fill="#f97316" />
+    <svg
+      viewBox="0 0 15 10"
+      width={54}
+      height={36}
+      shapeRendering="crispEdges"
+      aria-label="1978 Laser Cannon"
+    >
+      <rect x="7" y="0" width="1" height="3" fill="#ff0000" />
+      <rect x="6" y="3" width="3" height="2" fill="#00ffff" />
+      <rect x="1" y="5" width="13" height="2" fill="#00ffff" />
+      <rect x="0" y="7" width="15" height="3" fill="#00ffff" />
     </svg>
   );
 }
@@ -124,18 +142,54 @@ export function SpaceInvadersWorld() {
   } = usePlayer();
   const { playSfx } = useRetroAudio();
 
-  // Resets on every page visit so enemy ships reappear when reopening /sponsors
   const [destroyedIds, setDestroyedIds] = useState<number[]>([]);
   const [shipX, setShipX] = useState(50);
   const [bullets, setBullets] = useState<Bullet[]>([]);
+  const [ufoX, setUfoX] = useState(12);
+  const [ufoHit, setUfoHit] = useState(false);
+  const [marchOffset, setMarchOffset] = useState(0);
 
+  const playfieldRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingRef = useRef(false);
   const shipXRef = useRef(50);
   const bulletIdRef = useRef(1);
   const destroyedRef = useRef<number[]>([]);
-  destroyedRef.current = destroyedIds;
+  const ufoXRef = useRef(12);
+  const ufoHitRef = useRef(false);
 
   const remainingEnemies = TOTAL_ENEMIES - destroyedIds.length;
   const allCleared = remainingEnemies === 0;
+
+  useEffect(() => {
+    destroyedRef.current = destroyedIds;
+  }, [destroyedIds]);
+
+  useEffect(() => {
+    if (state.reducedMotion || allCleared) return;
+    let dir = 1;
+    let marchDir = 1;
+    const t = window.setInterval(() => {
+      setUfoX((prev) => {
+        let next = prev + dir * 1.4;
+        if (next > 92) {
+          dir = -1;
+          next = 92;
+        } else if (next < 8) {
+          dir = 1;
+          next = 8;
+        }
+        ufoXRef.current = next;
+        return next;
+      });
+      setMarchOffset((prev) => {
+        const next = prev + marchDir * 0.45;
+        if (next > 1.8) marchDir = -1;
+        if (next < -1.8) marchDir = 1;
+        return next;
+      });
+    }, 90);
+    return () => window.clearInterval(t);
+  }, [state.reducedMotion, allCleared]);
 
   const moveShip = useCallback((dx: number) => {
     setShipX((prev) => {
@@ -145,17 +199,35 @@ export function SpaceInvadersWorld() {
     });
   }, []);
 
-  // Arrow keys ONLY for controlling the spaceship
+  const setShipToClientX = useCallback((clientX: number) => {
+    const el = playfieldRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.min(95, Math.max(5, ((clientX - rect.left) / rect.width) * 100));
+    shipXRef.current = pct;
+    setShipX(pct);
+  }, []);
+
+  const fireShot = useCallback(() => {
+    if (destroyedRef.current.length >= TOTAL_ENEMIES) return;
+    setBullets((prev) => [
+      ...prev.slice(-14),
+      { id: bulletIdRef.current++, xPct: shipXRef.current, yPct: 86 },
+    ]);
+  }, []);
+
+  // Arrow / A-D keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
 
-      if (e.key === "ArrowLeft") {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
         e.preventDefault();
         moveShip(-5);
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
         e.preventDefault();
         moveShip(5);
       }
@@ -164,7 +236,7 @@ export function SpaceInvadersWorld() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [moveShip]);
 
-  // Continuous auto-firing chevron laser stream
+  // Continuous auto-firing yellow laser stream
   useEffect(() => {
     if (allCleared) return;
     const fireInterval = window.setInterval(() => {
@@ -172,11 +244,11 @@ export function SpaceInvadersWorld() {
         ...prev.slice(-14),
         { id: bulletIdRef.current++, xPct: shipXRef.current, yPct: 86 },
       ]);
-    }, 180);
+    }, 170);
     return () => window.clearInterval(fireInterval);
   }, [allCleared]);
 
-  // Bullet collision against the 8x4 enemy grid covering the whole space
+  // Bullet collision against 11x5 enemy grid
   useEffect(() => {
     const tick = window.setInterval(() => {
       setBullets((prev) => {
@@ -184,20 +256,27 @@ export function SpaceInvadersWorld() {
         const nextBullets: Bullet[] = [];
 
         for (const b of prev) {
-          const ny = b.yPct - 4.2;
-          if (ny < 4) continue;
+          const ny = b.yPct - 4.4;
+          if (ny < 3) continue;
 
           let hit = false;
 
-          // Check enemy cells (grid occupies top 8%..72% vertically, 0%..100% horizontally)
+          if (!ufoHitRef.current && ny <= 8 && Math.abs(b.xPct - ufoXRef.current) < 5.5) {
+            ufoHitRef.current = true;
+            setUfoHit(true);
+            collectCoin("sponsors-mystery-ufo", 15);
+            playSfx("powerup");
+            hit = true;
+          }
+
           for (const cell of ENEMY_GRID) {
             if (destroyedRef.current.includes(cell.id)) continue;
             const cellCenterX = ((cell.col + 0.5) / GRID_COLS) * 100;
-            const cellCenterY = 12 + cell.row * 16;
+            const cellCenterY = 7 + ((cell.row + 0.5) / GRID_ROWS) * 74;
 
             if (
-              Math.abs(b.xPct - cellCenterX) < 6.2 &&
-              Math.abs(ny - cellCenterY) < 7.5
+              Math.abs(b.xPct - cellCenterX) < 4.9 &&
+              Math.abs(ny - cellCenterY) < 7.6
             ) {
               playSfx("laser");
               const nextCount = destroyedRef.current.length + 1;
@@ -205,14 +284,12 @@ export function SpaceInvadersWorld() {
                 curr.includes(cell.id) ? curr : [...curr, cell.id]
               );
 
-              // Map progress across the 5 waves for coin/achievement tracking
               const waveIdx = Math.min(
                 SPONSOR_WAVE_IDS.length - 1,
                 Math.floor(((nextCount - 1) / TOTAL_ENEMIES) * SPONSOR_WAVE_IDS.length)
               );
               clearSponsorWave(SPONSOR_WAVE_IDS[waveIdx], 5);
 
-              // Collect coin if cell holds one
               const coin = SPACE_COINS.find(
                 (c) => c.row === cell.row && c.col === cell.col
               );
@@ -231,7 +308,7 @@ export function SpaceInvadersWorld() {
         }
         return nextBullets;
       });
-    }, 30);
+    }, 28);
 
     return () => window.clearInterval(tick);
   }, [clearSponsorWave, collectCoin, hasCollectedCoin, playSfx]);
@@ -243,65 +320,176 @@ export function SpaceInvadersWorld() {
   };
 
   return (
-    <div className="min-h-screen bg-[#130924] text-white pt-14 sm:pt-16 relative overflow-hidden">
-      {/* Cosmic Pixel Stars & Planets Background (matching reference vibe) */}
+    <div className="min-h-screen bg-[#000000] text-white pt-14 sm:pt-16 relative overflow-x-hidden">
+      {/* Deep-Space CRT Nebula + Starfield Void */}
       <div
         className="fixed inset-0 pointer-events-none opacity-65"
         style={{
           backgroundImage:
-            "radial-gradient(2px 2px at 24px 36px, #fff, transparent), radial-gradient(2px 2px at 110px 140px, #38bdf8, transparent), radial-gradient(2px 2px at 180px 70px, #f472b6, transparent), radial-gradient(1.5px 1.5px at 70px 190px, #fde047, transparent)",
-          backgroundSize: "220px 220px",
+            "radial-gradient(circle at 18% 28%, rgba(0,255,255,0.08), transparent 35%), radial-gradient(circle at 82% 72%, rgba(255,0,255,0.08), transparent 35%), radial-gradient(1.5px 1.5px at 24px 36px, #ffffff, transparent), radial-gradient(1.5px 1.5px at 110px 140px, #00ff00, transparent), radial-gradient(1.5px 1.5px at 180px 70px, #00ffff, transparent), radial-gradient(1.5px 1.5px at 70px 190px, #ff00ff, transparent), radial-gradient(2px 2px at 150px 210px, #ffff00, transparent)",
+          backgroundSize: "100% 100%, 100% 100%, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px",
         }}
       />
-      {/* Pixel Planets */}
-      <div className="fixed left-6 top-32 w-12 h-12 rounded-full bg-[#38bdf8] border-2 border-[#22c55e] opacity-40 pointer-events-none" />
-      <div className="fixed right-8 top-28 w-10 h-10 rounded-full bg-[#c084fc] opacity-40 pointer-events-none" />
-      <div className="fixed left-12 bottom-36 w-12 h-12 rounded-full bg-[#ef4444] opacity-35 pointer-events-none" />
-      <div className="fixed right-12 bottom-28 w-12 h-12 rounded-full bg-[#cbd5e1] opacity-35 pointer-events-none" />
+      {/* Pixel Ringed Planet (Top-Left) */}
+      <svg
+        viewBox="0 0 36 22"
+        width={68}
+        height={42}
+        shapeRendering="crispEdges"
+        className="fixed left-4 top-24 opacity-45 pointer-events-none hidden md:block"
+        aria-hidden="true"
+      >
+        <rect x="12" y="4" width="12" height="14" fill="#00ffff" />
+        <rect x="10" y="6" width="16" height="10" fill="#00ffff" />
+        <rect x="14" y="6" width="4" height="3" fill="#00ff00" />
+        <rect x="2" y="10" width="32" height="2" fill="#ff00ff" />
+        <rect x="5" y="12" width="26" height="1" fill="#ffff00" />
+      </svg>
+      {/* Pixel Crescent Moon (Top-Right) */}
+      <svg
+        viewBox="0 0 16 16"
+        width={38}
+        height={38}
+        shapeRendering="crispEdges"
+        className="fixed right-6 top-24 opacity-45 pointer-events-none hidden md:block"
+        aria-hidden="true"
+      >
+        <rect x="5" y="2" width="6" height="12" fill="#ffff00" />
+        <rect x="3" y="4" width="4" height="8" fill="#ffff00" />
+        <rect x="8" y="4" width="5" height="8" fill="#000000" />
+      </svg>
+      {/* Pixel Rocket (Mid-Left) */}
+      <svg
+        viewBox="0 0 14 20"
+        width={28}
+        height={40}
+        shapeRendering="crispEdges"
+        className="fixed left-5 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none hidden lg:block"
+        aria-hidden="true"
+      >
+        <rect x="6" y="1" width="2" height="3" fill="#ff0000" />
+        <rect x="5" y="4" width="4" height="8" fill="#ffffff" />
+        <rect x="6" y="6" width="2" height="2" fill="#00ffff" />
+        <rect x="3" y="9" width="2" height="4" fill="#ff0000" />
+        <rect x="9" y="9" width="2" height="4" fill="#ff0000" />
+        <rect x="5" y="13" width="4" height="3" fill="#ffff00" />
+      </svg>
+      {/* Pixel Asteroid Cluster (Mid-Right) */}
+      <svg
+        viewBox="0 0 18 14"
+        width={40}
+        height={30}
+        shapeRendering="crispEdges"
+        className="fixed right-5 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none hidden lg:block"
+        aria-hidden="true"
+      >
+        <rect x="4" y="2" width="8" height="7" fill="#64748b" />
+        <rect x="3" y="4" width="10" height="4" fill="#94a3b8" />
+        <rect x="6" y="4" width="2" height="2" fill="#334155" />
+        <rect x="13" y="9" width="4" height="3" fill="#64748b" />
+      </svg>
+      {/* Pixel Satellite (Bottom-Left) */}
+      <svg
+        viewBox="0 0 20 12"
+        width={48}
+        height={28}
+        shapeRendering="crispEdges"
+        className="fixed left-6 bottom-20 opacity-45 pointer-events-none hidden lg:block"
+        aria-hidden="true"
+      >
+        <rect x="8" y="3" width="4" height="6" fill="#00ff00" />
+        <rect x="2" y="4" width="5" height="4" fill="#00ffff" />
+        <rect x="13" y="4" width="5" height="4" fill="#00ffff" />
+        <rect x="9" y="1" width="2" height="2" fill="#ffff00" />
+      </svg>
+      {/* Pixel Shooting Star / Comet (Bottom-Right) */}
+      <svg
+        viewBox="0 0 24 10"
+        width={56}
+        height={24}
+        shapeRendering="crispEdges"
+        className="fixed right-8 bottom-24 opacity-45 pointer-events-none hidden lg:block"
+        aria-hidden="true"
+      >
+        <rect x="16" y="2" width="6" height="6" fill="#ffff00" />
+        <rect x="10" y="4" width="6" height="2" fill="#ff00ff" />
+        <rect x="4" y="5" width="6" height="1" fill="#00ffff" />
+      </svg>
 
-      {/* FULL-SPACE INTERACTIVE ARENA */}
-      <section className="relative w-full min-h-[82vh] flex flex-col justify-between px-3 sm:px-6 pt-5 pb-6 z-10">
-        {/* Top Arcade Status Bar */}
-        <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-3">
-            <span className="font-pixel text-xs text-[#22c55e]">
-              ×{String(remainingEnemies).padStart(3, "0")}
-            </span>
-            <span className="font-vt323 text-lg text-purple-200">
-              Use Arrow Keys (← / →) to steer the auto-firing ship!
-            </span>
+      {/* SINGLE-SCREEN 1978 SPACE INVADERS ARENA */}
+      <section className="relative w-full h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] flex flex-col justify-between px-3 sm:px-6 pt-3 pb-3 z-10">
+        {/* Top 1978 Space Invaders Arcade Scoreboard */}
+        <div className="max-w-7xl mx-auto w-full bg-black border-2 border-[#00ff00] px-4 py-2 flex flex-wrap items-center justify-between gap-3 mb-2.5 shrink-0">
+          <div className="flex items-center gap-5 font-pixel text-[9px] sm:text-[10px]">
+            <div>
+              <p className="text-white">SCORE&lt;1&gt;</p>
+              <p className="text-[#00ff00]">
+                {String((TOTAL_ENEMIES - remainingEnemies) * 20).padStart(4, "0")}
+              </p>
+            </div>
+            <div>
+              <p className="text-white">HI-SCORE</p>
+              <p className="text-[#ffff00]">1100</p>
+            </div>
+            <div className="hidden sm:block">
+              <p className="text-white">INVADERS</p>
+              <p className="text-[#ff00ff]">×{String(remainingEnemies).padStart(2, "0")}</p>
+            </div>
+            <p className="hidden lg:block text-[#00ffff] text-[8px]">
+              DRAG / CLICK / ARROWS TO AIM &amp; REVEAL SPONSORS
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleClearAll}
-            disabled={allCleared}
-            className={`px-4 py-2 font-pixel text-[10px] font-bold border-2 flex items-center gap-1.5 ${
-              allCleared
-                ? "bg-zinc-900 text-zinc-500 border-zinc-700 cursor-default"
-                : "bg-[#ffe600] hover:bg-[#fde047] text-black border-white cursor-pointer"
-            }`}
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>{allCleared ? "ALL CLEARED" : "CLEAR ALL"}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClearAll}
+              disabled={allCleared}
+              className={`px-4 py-1.5 font-pixel text-[9px] font-bold border-2 flex items-center gap-1.5 ${
+                allCleared
+                  ? "bg-zinc-900 text-zinc-500 border-zinc-700 cursor-default"
+                  : "bg-[#ffff00] hover:bg-[#fde047] text-black border-white cursor-pointer"
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>{allCleared ? "ALL CLEARED" : "CLEAR ALL"}</span>
+            </button>
+          </div>
         </div>
 
-        {/* FULL-SPACE PLAYFIELD: Big Sponsor Showcase Underneath + 8x4 Enemy Grid Covering It */}
-        <div className="relative max-w-7xl mx-auto w-full flex-1 min-h-[540px] sm:min-h-[600px] overflow-hidden">
-          {/* UNDERNEATH: Full-Space Sponsor Showcase & Logos (revealed piece by piece!) */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-8 text-center">
-            <p className="font-pixel text-[10px] sm:text-xs text-[#39ff14] tracking-widest mb-2">
+        {/* PLAYFIELD: Fits cleanly inside one computer screen, mouse drag/click moves cannon X-axis */}
+        <div
+          ref={playfieldRef}
+          onPointerDown={(e) => {
+            isDraggingRef.current = true;
+            setShipToClientX(e.clientX);
+            fireShot();
+          }}
+          onPointerMove={(e) => {
+            if (isDraggingRef.current) {
+              setShipToClientX(e.clientX);
+            }
+          }}
+          onPointerUp={() => {
+            isDraggingRef.current = false;
+          }}
+          onPointerLeave={() => {
+            isDraggingRef.current = false;
+          }}
+          className="relative max-w-7xl mx-auto w-full flex-1 min-h-0 overflow-hidden border-2 border-[#00ff00]/60 border-b-4 border-b-[#00ff00] bg-black cursor-crosshair select-none touch-none"
+        >
+          {/* UNDERNEATH: Sponsor Showcase (Hidden under opaque black invader cells until cleared!) */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-8 text-center bg-[#020308]">
+            <p className="font-pixel text-[10px] sm:text-xs text-[#00ff00] tracking-widest mb-2">
               D³ FEST &apos;26 // SPONSORS &amp; ALLIES SHOWCASE
             </p>
             <h1 className="font-pixel text-2xl sm:text-5xl text-white mb-6">
-              OUR <span className="text-[#ffe600]">2026</span> SPONSORS
+              OUR <span className="text-[#ffff00]">2026</span> SPONSORS
             </h1>
 
-            {/* Big Sponsor Logos & Slots Display */}
-            <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 items-center justify-items-center mb-6">
-              <div className="flex flex-col items-center gap-2">
-                <div className="relative w-40 h-24 sm:w-48 sm:h-28">
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-6 items-center justify-items-center">
+              <div className="flex flex-col items-center gap-2 p-3 border-2 border-[#00ff00]/50 bg-black">
+                <div className="relative w-32 h-20 sm:w-44 sm:h-24">
                   <Image
                     src="/assets/eventopia.png"
                     alt="Eventopia — Outreach Partner"
@@ -309,57 +497,81 @@ export function SpaceInvadersWorld() {
                     className="object-contain"
                   />
                 </div>
-                <span className="font-pixel text-[8px] text-[#ffe600]">
+                <span className="font-pixel text-[8px] text-[#00ff00]">
                   OUTREACH PARTNER
                 </span>
               </div>
 
-              <div className="flex flex-col items-center gap-2">
-                <div className="relative w-32 h-24 sm:w-40 sm:h-28">
+              <div className="flex flex-col items-center gap-2 p-3 border-2 border-[#00ffff]/50 bg-black">
+                <div className="relative w-28 h-20 sm:w-36 sm:h-24">
                   <Image
-                    src="/assets/logo.png"
+                    src="/assets/techsoc.jpg"
                     alt="TechSoc IIIT-BH"
                     fill
                     className="object-contain"
                   />
                 </div>
-                <span className="font-pixel text-[8px] text-[#00f0ff]">
+                <span className="font-pixel text-[8px] text-[#00ffff]">
                   TECHSOC IIIT-BH
                 </span>
               </div>
 
-              <div className="flex flex-col items-center gap-2">
-                <div className="relative w-32 h-24 sm:w-40 sm:h-28">
+              <div className="flex flex-col items-center gap-2 p-3 border-2 border-[#ff00ff]/50 bg-black">
+                <div className="relative w-28 h-20 sm:w-36 sm:h-24">
                   <Image
-                    src="/D3logo.png"
-                    alt="D3 Fest 2026"
+                    src="/assets/tars.jpg"
+                    alt="TARS IIIT-BH"
                     fill
                     className="object-contain"
                   />
                 </div>
-                <span className="font-pixel text-[8px] text-[#ff7bf5]">
-                  ARS IIIT-BH
+                <span className="font-pixel text-[8px] text-[#ff00ff]">
+                  TARS IIIT-BH
                 </span>
               </div>
 
-              <div className="flex flex-col items-center justify-center p-4">
-                <Sparkles className="w-8 h-8 text-[#39ff14] mb-2" />
+              <div className="flex flex-col items-center justify-center p-4 border-2 border-[#ffff00]/60 bg-black h-full w-full">
+                <Sparkles className="w-7 h-7 text-[#ffff00] mb-2" />
                 <span className="font-pixel text-[9px] text-white">
-                  2026 TITLE &amp; TRACK SPONSORS
+                  TITLE &amp; TRACK SPONSORS
                 </span>
-                <span className="font-vt323 text-lg text-[#ffe600]">
+                <span className="font-vt323 text-lg text-[#00ff00]">
                   LINEUP REVEALING SOON
                 </span>
               </div>
             </div>
           </div>
 
-          {/* COVERING THE WHOLE SPACE: 8x4 Enemy Ship Grid */}
+          {/* Solid Opaque Black Top Strip behind Mystery UFO */}
+          {!allCleared && (
+            <div className="absolute inset-x-0 top-0 h-[7%] bg-black z-15 pointer-events-none" />
+          )}
+
+          {/* Mystery Red UFO at Top */}
+          {!ufoHit && !allCleared && (
+            <div
+              className="absolute top-1 -translate-x-1/2 z-30 pointer-events-none transition-all duration-75"
+              style={{ left: `${ufoX}%` }}
+              title="Mystery UFO (+15 Coins)"
+            >
+              <svg viewBox="0 0 16 7" width={46} height={20} shapeRendering="crispEdges">
+                <rect x="5" y="0" width="6" height="2" fill="#ff0000" />
+                <rect x="2" y="2" width="12" height="2" fill="#ff0000" />
+                <rect x="0" y="4" width="16" height="2" fill="#ff0000" />
+                <rect x="3" y="3" width="2" height="1" fill="#ffff00" />
+                <rect x="7" y="3" width="2" height="1" fill="#ffff00" />
+                <rect x="11" y="3" width="2" height="1" fill="#ffff00" />
+              </svg>
+            </div>
+          )}
+
+          {/* OPAQUE 1978 11x5 INVADER GRID (Hides sponsor section cleanly until destroyed!) */}
           <div
-            className="absolute inset-x-0 top-6 bottom-24 grid gap-2 sm:gap-3 z-20"
+            className="absolute inset-x-0 top-[7%] bottom-[19%] grid gap-0 z-20 transition-transform duration-75"
             style={{
               gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`,
               gridTemplateRows: `repeat(${GRID_ROWS}, minmax(0, 1fr))`,
+              transform: `translateX(${marchOffset}%)`,
             }}
           >
             {ENEMY_GRID.map((cell) => {
@@ -374,14 +586,14 @@ export function SpaceInvadersWorld() {
                   className={`flex items-center justify-center transition-all duration-150 ${
                     isDead
                       ? "opacity-0 pointer-events-none scale-75"
-                      : "bg-[#130924]/92"
+                      : "bg-black"
                   }`}
                 >
                   {!isDead && (
-                    <div className="flex flex-col items-center gap-1">
-                      <PixelAlien kind={cell.kind} />
+                    <div className="flex flex-col items-center gap-0.5">
+                      <PixelAlien kind={cell.kind} size={28} />
                       {hasCoin && (
-                        <span className="w-3 h-3 rounded-full bg-[#ffe600] border border-amber-700" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#ffff00] border border-amber-700" />
                       )}
                     </div>
                   )}
@@ -390,20 +602,37 @@ export function SpaceInvadersWorld() {
             })}
           </div>
 
-          {/* Cyan Chevron Laser Stream */}
+          {/* Solid Opaque Black Bottom Strip behind Bunkers & Cannon until cleared */}
+          {!allCleared && (
+            <div className="absolute inset-x-0 bottom-0 h-[19%] bg-black z-15 pointer-events-none" />
+          )}
+
+          {/* Classic 1978 Yellow Vertical Laser Bolts */}
           {bullets.map((b) => (
             <div
               key={b.id}
-              className="absolute -translate-x-1/2 font-pixel text-[10px] text-[#38bdf8] leading-none pointer-events-none z-30"
+              className="absolute -translate-x-1/2 w-1 h-4 bg-[#ffff00] pointer-events-none z-30"
               style={{ left: `${b.xPct}%`, top: `${b.yPct}%` }}
-            >
-              ^
-            </div>
+            />
           ))}
 
-          {/* Controllable Spaceship at Bottom */}
+          {/* 4 Classic 1978 RED Pixel Shield Bunkers */}
+          <div className="absolute inset-x-10 sm:inset-x-24 bottom-12 flex justify-between pointer-events-none z-25">
+            {[0, 1, 2, 3].map((b) => (
+              <div
+                key={b}
+                className="w-14 sm:w-20 h-7 bg-[#ff0000]"
+                style={{
+                  clipPath:
+                    "polygon(15% 0, 85% 0, 100% 25%, 100% 100%, 72% 100%, 62% 62%, 38% 62%, 28% 100%, 0 100%, 0 25%)",
+                }}
+              />
+            ))}
+          </div>
+
+          {/* 1978 Cyan + Red Cannon at Bottom (Moves on X-axis via mouse drag/click/keys) */}
           <div
-            className="absolute -translate-x-1/2 bottom-2 pointer-events-none z-30 transition-all duration-75"
+            className="absolute -translate-x-1/2 bottom-2 pointer-events-none z-30 transition-[left] duration-75 ease-out"
             style={{ left: `${shipX}%` }}
           >
             <PixelSpaceship />
@@ -411,36 +640,42 @@ export function SpaceInvadersWorld() {
         </div>
 
         {/* Mobile Touch Arrow Buttons */}
-        <div className="flex sm:hidden items-center justify-center gap-4 mt-3">
+        <div className="flex sm:hidden items-center justify-center gap-4 mt-2 shrink-0">
           <button
             type="button"
             onClick={() => moveShip(-8)}
-            className="px-5 py-2.5 bg-black/80 border-2 border-[#38bdf8] text-[#38bdf8] font-pixel text-xs flex items-center gap-1"
+            className="px-5 py-2 bg-black border-2 border-[#00ffff] text-[#00ffff] font-pixel text-xs flex items-center gap-1"
           >
             <ArrowLeft className="w-4 h-4" /> LEFT
           </button>
           <button
             type="button"
             onClick={() => moveShip(8)}
-            className="px-5 py-2.5 bg-black/80 border-2 border-[#38bdf8] text-[#38bdf8] font-pixel text-xs flex items-center gap-1"
+            className="px-5 py-2 bg-black border-2 border-[#00ffff] text-[#00ffff] font-pixel text-xs flex items-center gap-1"
           >
             RIGHT <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </section>
 
-      {/* Sponsorship Brochure & Direct Pitch Section Below */}
-      <section className="max-w-6xl mx-auto px-3 sm:px-6 pb-20 relative z-10">
-        <div className="bg-black/85 border-2 border-[#ffe600] p-6 sm:p-8 mb-10">
-          <div className="flex items-center gap-2.5 border-b border-white/15 pb-3 mb-4">
-            <Sparkles className="w-5 h-5 text-[#ffe600]" />
-            <h2 className="font-pixel text-base sm:text-xl text-[#ffe600]">
-              INTERESTED IN SPONSORING {FEST_CONFIG.name}?
-            </h2>
+      {/* SPONSORSHIP INQUIRY & BROCHURE */}
+      <section className='max-w-6xl mx-auto px-3 sm:px-6 pt-8 pb-20 relative z-10'>
+        {/* 1978 Arcade Command Console: Become a Sponsor */}
+        <div className="bg-black border-2 border-[#00ff00] p-6 sm:p-8 mb-10">
+          <div className="flex items-center justify-between gap-2 border-b-2 border-[#00ff00]/40 pb-3 mb-4">
+            <div className="flex items-center gap-2.5">
+              <PixelAlien kind="crab_green" size={26} />
+              <h2 className="font-pixel text-sm sm:text-lg text-[#00ff00]">
+                INSERT COIN // SPONSOR {FEST_CONFIG.name}
+              </h2>
+            </div>
+            <span className="hidden sm:inline font-pixel text-[8px] text-[#ffff00]">
+              CREDIT 01
+            </span>
           </div>
 
-          <p className="font-vt323 text-xl text-zinc-200 leading-relaxed mb-5">
-            Connect with {FEST_CONFIG.stats.participants} passionate engineers, developers, designers, and innovators across {FEST_CONFIG.stats.colleges} colleges. Partner with East India&apos;s premier techfest at {FEST_CONFIG.organization}.
+          <p className="font-vt323 text-xl text-white leading-relaxed mb-5">
+            Connect with <span className="text-[#00ffff]">{FEST_CONFIG.stats.participants}</span> passionate engineers, developers, designers, and innovators across <span className="text-[#ffff00]">{FEST_CONFIG.stats.colleges}</span> colleges. Partner with East India&apos;s premier techfest at {FEST_CONFIG.organization}.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6 font-vt323 text-xl">
@@ -449,9 +684,9 @@ export function SpaceInvadersWorld() {
                 key={email}
                 href={`mailto:${email}?subject=Sponsorship%20Inquiry%20-%20D3%20Fest%202026`}
                 onClick={() => playSfx("coin")}
-                className="flex items-center gap-2.5 p-3 bg-[#080d14] border border-white/20 hover:border-[#39ff14] hover:text-[#39ff14]"
+                className="flex items-center gap-2.5 p-3 bg-black border-2 border-[#00ffff]/50 hover:border-[#ffff00] hover:text-[#ffff00] transition-colors"
               >
-                <Mail className="w-4 h-4 text-[#39ff14] shrink-0" />
+                <Mail className="w-4 h-4 text-[#00ff00] shrink-0" />
                 <span>{email}</span>
               </a>
             ))}
@@ -459,45 +694,37 @@ export function SpaceInvadersWorld() {
 
           <div className="flex flex-col sm:flex-row gap-3">
             <a
-              href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
+              href="https://drive.google.com/file/d/1Hz0RGBkxDozDNlI-VT3h-9-4tyr4WYaF/view?usp=drivesdk"
               target="_blank"
               rel="noreferrer"
               onClick={() => playSfx("powerup")}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#ff7bf5] text-black font-pixel text-[10px] font-bold border-2 border-white"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#ff00ff] hover:bg-[#f0abfc] text-black font-pixel text-[10px] font-bold border-2 border-white"
             >
-              <span>DOWNLOAD SPONSORSHIP BROCHURE</span>
+              <span>SPONSORSHIP BROCHURE</span>
               <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <a
-              href="mailto:dcube_techfest@iiit-bh.ac.in?subject=Sponsorship%20Inquiry%20-%20D3%20Fest%202026"
-              onClick={() => playSfx("coin")}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#00f0ff] text-black font-pixel text-[10px] font-bold border-2 border-white"
-            >
-              <span>SEND DIRECT PITCH</span>
-              <Mail className="w-3.5 h-3.5" />
             </a>
           </div>
 
-          <div className="mt-5 p-3 bg-[#080d14] border border-white/10 flex items-center gap-2.5 text-zinc-400 font-vt323 text-base">
-            <ShieldAlert className="w-4 h-4 text-[#ffe600] shrink-0" />
+          <div className="mt-5 p-3 bg-black border border-[#ff0000]/70 flex items-center gap-2.5 text-zinc-200 font-vt323 text-base">
+            <ShieldAlert className="w-4 h-4 text-[#ff0000] shrink-0" />
             <span>
               All corporate sponsorship slots, title rights, and track bounties are managed by the IIIT Bhubaneswar Technical Society.
             </span>
           </div>
         </div>
 
-        {/* Space Portal -> Partners */}
+        {/* 1978 Arcade Portal -> Partners */}
         <div className="flex justify-center">
           <Link
             href="/partners"
             onClick={() => playSfx("powerup")}
-            className="flex items-center gap-4 px-7 py-4 bg-[#07140d] hover:bg-[#0d2618] border-4 border-[#39ff14] shadow-[0_0_25px_rgba(57,255,20,0.3)] transition-all"
+            className="flex items-center gap-4 px-7 py-4 bg-black hover:bg-[#00ff00]/10 border-4 border-[#00ffff] hover:border-[#ffff00] transition-all"
           >
-            <Rocket className="w-7 h-7 text-[#39ff14]" />
+            <PixelSpaceship />
             <div>
-              <p className="font-pixel text-[10px] text-[#39ff14]">HYPERSPACE PORTAL</p>
+              <p className="font-pixel text-[10px] text-[#00ff00]">NEXT: PARTNERS &amp; ALLIES</p>
               <p className="font-vt323 text-xl text-white">
-                Warp to World 06: Character Select (Partners) →
+                Explore Societies &amp; Community Partners →
               </p>
             </div>
           </Link>

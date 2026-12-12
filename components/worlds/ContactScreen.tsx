@@ -61,8 +61,17 @@ export function ContactScreen() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+    } catch {
+      // Fallback gracefully if offline
+    }
     playSfx("coin");
     setSubmitted(true);
     setTimeout(() => {
@@ -72,7 +81,7 @@ export function ContactScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-[#05020c] text-white pt-14 sm:pt-16 flex flex-col justify-between">
+    <div className="min-h-screen bg-transparent text-white pt-14 sm:pt-16 flex flex-col justify-between">
       {/* IMAGE 3: BRIGHT PIXEL-ART SKY GAME OVER SCENE */}
       <section className="relative w-full bg-[#38bdf8] overflow-hidden border-b-8 border-[#14532d]">
         {/* Fluffy White Clouds */}
@@ -175,39 +184,6 @@ export function ContactScreen() {
           <p className="font-vt323 text-xl text-zinc-300">
             General enquiries, event questions, or sponsorship pitches — reach our organising committee directly.
           </p>
-        </div>
-
-        {/* Committee Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
-          {CONTACT_COMMITTEES.map((c, idx) => (
-            <div
-              key={idx}
-              className="p-5 bg-black/90 border-2"
-              style={{ borderColor: c.accent }}
-            >
-              <span
-                className="font-pixel text-[8px] block mb-1"
-                style={{ color: c.accent }}
-              >
-                {c.category.toUpperCase()}
-              </span>
-              <h3 className="font-pixel text-xs text-white mb-1">{c.role}</h3>
-              <p className="font-vt323 text-lg text-zinc-400 mb-3">{c.name}</p>
-              <div className="space-y-1.5 font-vt323 text-lg text-zinc-200">
-                <a
-                  href={`mailto:${c.email}`}
-                  className="flex items-center gap-2 hover:text-[#00f0ff]"
-                >
-                  <Mail className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span className="truncate">{c.email}</span>
-                </a>
-                <div className="flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span>{c.phone}</span>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
 
         {/* Official Inboxes + Socials */}

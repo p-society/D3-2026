@@ -1,27 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { usePlayer } from "@/lib/player-context";
-import {
-  ACHIEVEMENTS,
-  AVATARS,
-  EVENT_GHOST_IDS,
-  SPONSOR_WAVE_IDS,
-  WORLDS,
-} from "@/lib/arcade-data";
+import { AVATARS, ACHIEVEMENTS } from "@/lib/arcade-data";
 import { PixelAvatar } from "./PixelAvatar";
 import { useRetroAudio } from "@/components/retro-audio";
-import {
-  X,
-  Trophy,
-  Lock,
-  Check,
-  Coins,
-  Compass,
-  Ghost,
-  Rocket,
-  Sparkles,
-} from "lucide-react";
+import { X, Lock, Check, Coins, Sparkles, Trophy } from "lucide-react";
 
 export function PlayerProfileModal() {
   const {
@@ -30,34 +14,45 @@ export function PlayerProfileModal() {
     setProfileOpen,
     selectAvatar,
     unlockAvatar,
-    toggleReducedMotion,
   } = usePlayer();
   const { playSfx } = useRetroAudio();
 
-  if (!isProfileOpen) return null;
+  // Lock background page scroll whenever Profile Modal is open
+  useEffect(() => {
+    if (!isProfileOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isProfileOpen]);
 
-  const visitedCount = state.visitedPages.length;
-  const ghostsCount = state.discoveredGhosts.length;
-  const sponsorCleared = SPONSOR_WAVE_IDS.every((w) =>
-    state.clearedSponsorWaves.includes(w)
-  );
-  const progressPct = Math.round(
-    ((visitedCount / WORLDS.length) * 0.4 +
-      (state.unlockedAchievements.length / ACHIEVEMENTS.length) * 0.35 +
-      (Math.min(state.collectedCoinIds.length, 26) / 26) * 0.25) *
-      100
-  );
+  if (!isProfileOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md"
+      className="fixed inset-0 z-[110] flex items-center justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6 bg-black/85 backdrop-blur-md overscroll-contain"
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onClick={() => {
+        playSfx("blip");
+        setProfileOpen(false);
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Player Profile"
     >
-      <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#070616] border-4 border-[#00f0ff] p-4 sm:p-6 shadow-[0_0_40px_rgba(0,240,255,0.35)]">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        className="relative w-full max-w-4xl max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain bg-[#070616] border-4 border-[#00f0ff] p-4 sm:p-6 shadow-[0_0_40px_rgba(0,240,255,0.35)]"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between border-b-2 border-white/15 pb-3 mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/15 pb-3 mb-5">
           <div className="flex items-center gap-3">
             <div className="p-1.5 bg-black border border-[#00f0ff]">
               <PixelAvatar
@@ -69,11 +64,11 @@ export function PlayerProfileModal() {
             </div>
             <div>
               <h2 className="font-pixel text-sm sm:text-base text-white">
-                PLAYER 01 // PROFILE &amp; SHOP
+                PLAYER PROFILE
               </h2>
-              <p className="font-vt323 text-lg text-[#00f0ff]">
-                Exploration Progress: {progressPct}% • Balance:{" "}
-                <span className="text-[#ffe600]">{state.coins} COINS</span>
+              <p className="font-vt323 text-lg text-[#ffe600] flex items-center gap-1.5">
+                <Coins className="w-4 h-4" />
+                <span>{state.coins} COINS</span>
               </p>
             </div>
           </div>
@@ -90,52 +85,15 @@ export function PlayerProfileModal() {
           </button>
         </div>
 
-        {/* Exploration Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-          <div className="p-3 bg-black/80 border border-[#ffe600]/40">
-            <div className="flex items-center gap-1.5 text-[#ffe600] font-pixel text-[9px] mb-1">
-              <Coins className="w-3.5 h-3.5" />
-              <span>COINS</span>
-            </div>
-            <p className="font-pixel text-base text-white">{state.coins}</p>
-            <p className="font-vt323 text-sm text-zinc-400">
-              {state.collectedCoinIds.length} unique found
-            </p>
+        {/* Coins Balance */}
+        <div className="p-3 bg-black/80 border border-[#ffe600]/40 mb-6 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[#ffe600] font-pixel text-[10px]">
+            <Coins className="w-4 h-4" />
+            <span>ARCADE COINS</span>
           </div>
-          <div className="p-3 bg-black/80 border border-[#00f0ff]/40">
-            <div className="flex items-center gap-1.5 text-[#00f0ff] font-pixel text-[9px] mb-1">
-              <Compass className="w-3.5 h-3.5" />
-              <span>WORLDS</span>
-            </div>
-            <p className="font-pixel text-base text-white">
-              {visitedCount} / {WORLDS.length}
-            </p>
-            <p className="font-vt323 text-sm text-zinc-400">Pages visited</p>
-          </div>
-          <div className="p-3 bg-black/80 border border-[#ff7bf5]/40">
-            <div className="flex items-center gap-1.5 text-[#ff7bf5] font-pixel text-[9px] mb-1">
-              <Ghost className="w-3.5 h-3.5" />
-              <span>GHOSTS</span>
-            </div>
-            <p className="font-pixel text-base text-white">
-              {ghostsCount} / {EVENT_GHOST_IDS.length}
-            </p>
-            <p className="font-vt323 text-sm text-zinc-400">
-              Event categories
-            </p>
-          </div>
-          <div className="p-3 bg-black/80 border border-[#39ff14]/40">
-            <div className="flex items-center gap-1.5 text-[#39ff14] font-pixel text-[9px] mb-1">
-              <Rocket className="w-3.5 h-3.5" />
-              <span>SPONSORS</span>
-            </div>
-            <p className="font-pixel text-base text-white">
-              {sponsorCleared ? "CLEARED" : `${state.clearedSponsorWaves.length}/5`}
-            </p>
-            <p className="font-vt323 text-sm text-zinc-400">
-              Alien formation
-            </p>
-          </div>
+          <p className="font-pixel text-base sm:text-lg text-white">
+            {state.coins} COINS
+          </p>
         </div>
 
         {/* Character Inventory & Unlock Shop */}
@@ -144,7 +102,7 @@ export function PlayerProfileModal() {
             <Sparkles className="w-4 h-4" />
             <span>CHARACTER INVENTORY &amp; UNLOCK SHOP</span>
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {AVATARS.map((char) => {
               const isUnlocked = state.unlockedAvatars.includes(char.id);
               const isActive = state.selectedAvatar === char.id;
@@ -226,7 +184,7 @@ export function PlayerProfileModal() {
         </div>
 
         {/* Achievements */}
-        <div className="mb-5">
+        <div>
           <h3 className="font-pixel text-xs text-[#39ff14] mb-3 flex items-center gap-2">
             <Trophy className="w-4 h-4" />
             <span>
@@ -271,20 +229,6 @@ export function PlayerProfileModal() {
               );
             })}
           </div>
-        </div>
-
-        {/* Accessibility & Preferences */}
-        <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
-          <p className="font-vt323 text-base text-zinc-400">
-            Progress is saved locally in your browser. No login required.
-          </p>
-          <button
-            type="button"
-            onClick={toggleReducedMotion}
-            className="px-3 py-1.5 bg-black border border-white/30 hover:border-[#00f0ff] text-xs font-pixel text-[9px] text-white cursor-pointer"
-          >
-            REDUCED MOTION: {state.reducedMotion ? "ON" : "OFF"}
-          </button>
         </div>
       </div>
     </div>

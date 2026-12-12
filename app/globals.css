@@ -591,3 +591,86 @@ body {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Global CRT Scanlines Overlay (toggled via GlobalHUD) */
+html[data-crt="true"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.14) 0px,
+    rgba(0, 0, 0, 0.14) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.35;
+}
+
+/* Unlockable Retro Themes */
+html[data-arcade-theme="gameboy"] body {
+  filter: sepia(0.85) hue-rotate(42deg) saturate(1.4) contrast(1.06);
+}
+
+html[data-arcade-theme="synthwave"] body {
+  filter: hue-rotate(-14deg) saturate(1.22) contrast(1.06);
+}
+
+html[data-arcade-theme="amber"] body {
+  filter: sepia(0.95) hue-rotate(-18deg) saturate(1.85) contrast(1.08);
+}
+
+@keyframes konamiShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+
+.konami-shake {
+  animation: konamiShake 0.45s ease-in-out 2;
+}
+
+@keyframes arcadeGridScroll {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 36px;
+  }
+}
+
+@keyframes pacChompSlide {
+  0% {
+    left: 2%;
+    transform: translateY(-50%) scaleX(1);
+  }
+  48% {
+    left: calc(100% - 16px);
+    transform: translateY(-50%) scaleX(1);
+  }
+  50% {
+    left: calc(100% - 16px);
+    transform: translateY(-50%) scaleX(-1);
+  }
+  98% {
+    left: 2%;
+    transform: translateY(-50%) scaleX(-1);
+  }
+  100% {
+    left: 2%;
+    transform: translateY(-50%) scaleX(1);
+  }
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
