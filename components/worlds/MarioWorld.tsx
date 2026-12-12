@@ -7,158 +7,373 @@ import { useRouter } from "next/navigation";
 import { FEST_CONFIG } from "@/lib/d3fest.config";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";
-import { PixelAvatar, type AvatarAnimState } from "@/components/arcade/PixelAvatar";
-import { CoinCollectible } from "@/components/arcade/CoinCollectible";
-import { ArrowRight, ArrowLeft, ExternalLink, ArrowUp } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, ExternalLink } from "lucide-react";
 
-interface WorldCoin {
-  id: string;
+const LOGICAL_WIDTH = 384;
+const LOGICAL_HEIGHT = 240;
+const TILE = 16;
+const GROUND_Y = 208; // 2-tile-tall ground (208 + 32 = 240)
+const LEVEL_COLS = 115; // Compact World 1-1 (1840px logical)
+const FLAG_COL = 110;
+const CASTLE_COL = 113;
+
+interface BlockEntity {
+  col: number;
+  row: number;
   x: number;
-  yOffset: number;
+  y: number;
+  baseY: number;
+  type: "question" | "brick" | "used";
+  content: "coin" | "mushroom" | "multicoin" | "none";
+  coinsLeft: number;
+  bumpOffset: number;
 }
 
-const STAGE_SPACING = 1750;
-const PIPE_X = STAGE_SPACING * 5 + 220;
-const WORLD_WIDTH = PIPE_X + 1600;
+interface PipeEntity {
+  col: number;
+  heightTiles: number;
+}
 
-const HOME_COINS: WorldCoin[] = [
-  { id: "home-coin-1", x: 960, yOffset: 24 },
-  { id: "home-coin-2", x: 1220, yOffset: 112 },
-  { id: "home-coin-3", x: 2520, yOffset: 112 },
-  { id: "home-coin-4", x: 2880, yOffset: 24 },
-  { id: "home-coin-5", x: 4220, yOffset: 115 },
-  { id: "home-coin-6", x: 4580, yOffset: 24 },
-  { id: "home-coin-7", x: 5980, yOffset: 115 },
-  { id: "home-coin-8", x: 6340, yOffset: 24 },
-  { id: "home-coin-9", x: 7740, yOffset: 112 },
-  { id: "home-coin-10", x: 8650, yOffset: 24 },
-];
+interface PitEntity {
+  startCol: number;
+  endCol: number;
+}
 
-// Reachable floating brick & mystery block clusters
-const SKY_BLOCKS = [
-  { x: 760, y: 205, type: "brick" as const },
-  { x: 806, y: 205, type: "mystery" as const },
-  { x: 852, y: 205, type: "brick" as const },
-  { x: 1480, y: 205, type: "mystery" as const },
-  { x: 2460, y: 205, type: "brick" as const },
-  { x: 2506, y: 205, type: "mystery" as const },
-  { x: 2552, y: 205, type: "brick" as const },
-  { x: 3240, y: 205, type: "mystery" as const },
-  { x: 4160, y: 205, type: "brick" as const },
-  { x: 4206, y: 205, type: "mystery" as const },
-  { x: 4252, y: 205, type: "mystery" as const },
-  { x: 4298, y: 205, type: "brick" as const },
-  { x: 5920, y: 205, type: "brick" as const },
-  { x: 5966, y: 205, type: "mystery" as const },
-  { x: 6012, y: 205, type: "brick" as const },
-  { x: 7680, y: 205, type: "mystery" as const },
-  { x: 7726, y: 205, type: "brick" as const },
-  { x: 7772, y: 205, type: "mystery" as const },
-];
+interface StairEntity {
+  col: number;
+  row: number;
+}
+
+interface SceneryEntity {
+  type: "cloud" | "hill" | "bush";
+  x: number;
+  y: number;
+  size?: number;
+  large?: boolean;
+  humps?: number;
+}
+
+interface EnemyEntity {
+  type: "goomba";
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  squished: boolean;
+  squishTimer: number;
+  alive: boolean;
+}
+
+interface ItemEntity {
+  type: "mushroom";
+  x: number;
+  y: number;
+  targetY: number;
+  emerging: boolean;
+  vx: number;
+  vy: number;
+  collected: boolean;
+}
+
+interface ParticleEntity {
+  type: "coin" | "brick";
+  x: number;
+  y: number;
+  vx?: number;
+  vy: number;
+  timer?: number;
+}
+
+interface FloatingScore {
+  x: number;
+  y: number;
+  text: string;
+  timer: number;
+}
+
+interface SolidRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: "ground" | "block" | "pipe" | "stair";
+  ref?: BlockEntity;
+}
+
+const AVATAR_HERO_COLORS: Record<
+  string,
+  { red: string; skin: string; brown: string }
+> = {
+  mario: { red: "#D82800", skin: "#FC9838", brown: "#6B4400" },
+  male: { red: "#ef4444", skin: "#fcd34d", brown: "#2563eb" },
+  female: { red: "#ec4899", skin: "#fde68a", brown: "#4f46e5" },
+  ninja: { red: "#09090b", skin: "#fde68a", brown: "#ef4444" },
+  boxer: { red: "#b45309", skin: "#fbbf24", brown: "#dc2626" },
+  spaceman: { red: "#f8fafc", skin: "#bae6fd", brown: "#0284c7" },
+};
+
+function createWorldData() {
+  const blocks: BlockEntity[] = [];
+  const pipes: PipeEntity[] = [];
+  const pits: PitEntity[] = [];
+  const stairs: StairEntity[] = [];
+  const scenery: SceneryEntity[] = [];
+  const enemies: EnemyEntity[] = [];
+
+  const addBlock = (
+    col: number,
+    row: number,
+    type: "question" | "brick",
+    content: "coin" | "mushroom" | "multicoin" | "none" = "coin"
+  ) => {
+    blocks.push({
+      col,
+      row,
+      x: col * TILE,
+      y: row * TILE,
+      baseY: row * TILE,
+      type,
+      content,
+      coinsLeft: content === "multicoin" ? 6 : 1,
+      bumpOffset: 0,
+    });
+  };
+
+  // CLEAN OPENING SCREEN (COLS 0..23): No blocks/pipes/enemies behind Stage 0 Hero!
+  // FIRST 1985 WORLD 1-1 CLUSTER STARTS AT COL 25 (appears right after Start Game / scroll)
+  addBlock(25, 9, "question", "mushroom");
+  addBlock(29, 9, "brick", "none");
+  addBlock(30, 9, "question", "coin");
+  addBlock(31, 9, "brick", "none");
+  addBlock(32, 9, "question", "coin");
+  addBlock(33, 9, "brick", "none");
+  addBlock(31, 5, "question", "coin");
+  pipes.push({ col: 37, heightTiles: 2 });
+
+  enemies.push({
+    type: "goomba",
+    x: 29 * TILE + 2,
+    y: GROUND_Y - 16,
+    vx: -0.55,
+    vy: 0,
+    squished: false,
+    squishTimer: 0,
+    alive: true,
+  });
+
+  // WORLD 1-1 CONTINUATION (COLS 43..115)
+  pipes.push({ col: 44, heightTiles: 3 });
+  pipes.push({ col: 52, heightTiles: 4 });
+
+  enemies.push(
+    { type: "goomba", x: 48 * TILE, y: GROUND_Y - 16, vx: -0.55, vy: 0, squished: false, squishTimer: 0, alive: true },
+    { type: "goomba", x: 50 * TILE, y: GROUND_Y - 16, vx: -0.55, vy: 0, squished: false, squishTimer: 0, alive: true }
+  );
+
+  pits.push({ startCol: 58, endCol: 59 });
+
+  addBlock(64, 9, "brick", "none");
+  addBlock(65, 9, "question", "mushroom");
+  addBlock(66, 9, "brick", "none");
+  for (let c = 67; c <= 73; c++) {
+    addBlock(c, 5, "brick", "none");
+  }
+  enemies.push(
+    { type: "goomba", x: 68 * TILE, y: 5 * TILE - 16, vx: -0.55, vy: 0, squished: false, squishTimer: 0, alive: true },
+    { type: "goomba", x: 71 * TILE, y: 5 * TILE - 16, vx: -0.55, vy: 0, squished: false, squishTimer: 0, alive: true }
+  );
+
+  pits.push({ startCol: 76, endCol: 78 });
+
+  addBlock(82, 9, "brick", "none");
+  addBlock(83, 9, "question", "multicoin");
+  addBlock(84, 9, "brick", "none");
+  addBlock(83, 5, "question", "coin");
+
+  pipes.push({ col: 88, heightTiles: 2 });
+  enemies.push({
+    type: "goomba",
+    x: 93 * TILE,
+    y: GROUND_Y - 16,
+    vx: -0.6,
+    vy: 0,
+    squished: false,
+    squishTimer: 0,
+    alive: true,
+  });
+
+  // Final 5-step Two-Sided Staircase (open to both sides!) + Flagpole at col 110
+  for (let step = 0; step < 5; step++) {
+    for (let h = 0; h <= step; h++) stairs.push({ col: 98 + step, row: 12 - h });
+  }
+  for (let step = 0; step < 4; step++) {
+    for (let h = 0; h <= 3 - step; h++) stairs.push({ col: 103 + step, row: 12 - h });
+  }
+  stairs.push({ col: FLAG_COL, row: 12 });
+
+  // Exact opening scenery + repeating World 1-1 scenery
+  scenery.push(
+    { type: "cloud", x: -10, y: 40, size: 1 },
+    { type: "cloud", x: 176, y: 24, size: 1 },
+    { type: "cloud", x: 314, y: 40, size: 2 },
+    { type: "bush", x: 40, y: GROUND_Y, humps: 3 },
+    { type: "hill", x: 116, y: GROUND_Y, large: false },
+    { type: "bush", x: 242, y: GROUND_Y, humps: 1 }
+  );
+
+  for (let offset = 384; offset < LEVEL_COLS * TILE; offset += 384) {
+    scenery.push(
+      { type: "hill", x: offset + 16, y: GROUND_Y, large: true },
+      { type: "cloud", x: offset + 85, y: 32, size: 1 },
+      { type: "bush", x: offset + 140, y: GROUND_Y, humps: 3 },
+      { type: "cloud", x: offset + 210, y: 20, size: 3 },
+      { type: "hill", x: offset + 250, y: GROUND_Y, large: false },
+      { type: "cloud", x: offset + 330, y: 38, size: 2 },
+      { type: "bush", x: offset + 350, y: GROUND_Y, humps: 1 }
+    );
+  }
+
+  return { blocks, pipes, pits, stairs, scenery, enemies };
+}
+
+function aabbOverlap(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number
+) {
+  return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}
 
 export function MarioWorld() {
   const router = useRouter();
-  const { state, collectCoin, hasCollectedCoin } = usePlayer();
+  const { state, collectCoin } = usePlayer();
   const { playSfx } = useRetroAudio();
 
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldLayerRef = useRef<HTMLDivElement>(null);
-  const cloudsLayerRef = useRef<HTMLDivElement>(null);
-  const hillsLayerRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef(state.selectedAvatar);
+  const reducedMotionRef = useRef(state.reducedMotion);
+  const playSfxRef = useRef(playSfx);
+  const collectCoinRef = useRef(collectCoin);
 
-  const [avatarState, setAvatarState] = useState<AvatarAnimState>("idle");
-  const [jumpY, setJumpY] = useState(0);
-  const [facing, setFacing] = useState<"right" | "left">("right");
-  const [progressPct, setProgressPct] = useState(0);
-  const [enteringPipe, setEnteringPipe] = useState(false);
-  const [bouncingBlock, setBouncingBlock] = useState<number | null>(null);
-  const [usedMysteryBlocks, setUsedMysteryBlocks] = useState<number[]>([]);
+  useEffect(() => {
+    avatarRef.current = state.selectedAvatar;
+  }, [state.selectedAvatar]);
+  useEffect(() => {
+    reducedMotionRef.current = state.reducedMotion;
+  }, [state.reducedMotion]);
+  useEffect(() => {
+    playSfxRef.current = playSfx;
+  }, [playSfx]);
+  useEffect(() => {
+    collectCoinRef.current = collectCoin;
+  }, [collectCoin]);
 
-  const jumpYRef = useRef(0);
-  const jumpVelRef = useRef(0);
-  const isJumpingRef = useRef(false);
-  const worldXRef = useRef(0);
-  const targetWorldXRef = useRef(0);
-  const runTimerRef = useRef<number | null>(null);
-  const touchStartXRef = useRef<number | null>(null);
-  const pipeEnteredRef = useRef(false);
-  const blockCooldownRef = useRef<Record<number, number>>({});
+  const [cameraPct, setCameraPct] = useState(0);
+  const [activeStage, setActiveStage] = useState(0);
+  const [courseCleared, setCourseCleared] = useState(false);
 
-  const getMaxScroll = () => {
-    const avatarScreenX = Math.min(Math.max(window.innerWidth * 0.14, 56), 180);
-    // Allow scrolling so avatarWorldX can pass right over PIPE_X
-    return Math.max(0, PIPE_X - avatarScreenX + 120);
-  };
+  const worldRef = useRef(createWorldData());
+  const keysRef = useRef({
+    left: false,
+    right: false,
+    jump: false,
+    jumpPressed: false,
+    run: false,
+  });
 
-  const moveWorldBy = useCallback((delta: number) => {
-    if (pipeEnteredRef.current) return;
-    const maxScroll = getMaxScroll();
-    const next = Math.min(Math.max(targetWorldXRef.current + delta, 0), maxScroll);
-    if (next !== targetWorldXRef.current) {
-      setFacing(delta >= 0 ? "right" : "left");
-      targetWorldXRef.current = next;
-      setProgressPct(maxScroll > 0 ? Math.round((next / maxScroll) * 100) : 0);
-      if (!isJumpingRef.current) {
-        setAvatarState("run");
-        if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
-        runTimerRef.current = window.setTimeout(() => {
-          if (!isJumpingRef.current) setAvatarState("idle");
-        }, 180);
-      }
+  const marioRef = useRef({
+    x: 42,
+    y: GROUND_Y - 16,
+    vx: 0,
+    vy: 0,
+    width: 12,
+    height: 16,
+    facing: 1 as 1 | -1,
+    onGround: true,
+    isSuper: false,
+    invulnTimer: 0,
+    walkFrame: 0,
+    winSequence: false,
+  });
+
+  const gameRef = useRef({
+    cameraX: 0,
+    scrollTargetX: 42,
+    autopilot: false,
+    animTick: 0,
+    score: 0,
+    coins: 0,
+    flagY: 3 * TILE + 8,
+    flagTriggered: false,
+    blockHitIdCounter: 0,
+  });
+
+  const itemsRef = useRef<ItemEntity[]>([]);
+  const particlesRef = useRef<ParticleEntity[]>([]);
+  const scoresRef = useRef<FloatingScore[]>([]);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const maxCamX = (LEVEL_COLS + 6) * TILE - LOGICAL_WIDTH;
+
+  const driveScrollBy = useCallback((delta: number) => {
+    const m = marioRef.current;
+    const g = gameRef.current;
+    if (m.winSequence) return;
+
+    // Sync target to Mario if switching from keyboard to scroll
+    if (!g.autopilot) {
+      g.scrollTargetX = m.x;
+    }
+    g.autopilot = true;
+    g.scrollTargetX = Math.min(
+      Math.max(42, g.scrollTargetX + delta * 0.42),
+      (LEVEL_COLS + 1) * TILE
+    );
+  }, []);
+
+  const startGameDirect = useCallback(() => {
+    const m = marioRef.current;
+    const g = gameRef.current;
+    playSfxRef.current("start");
+    // Directly move to Stage 1 text part so Stage 0 hero disappears immediately
+    m.x = 340;
+    m.y = GROUND_Y - m.height;
+    m.vx = 1.8;
+    m.vy = 0;
+    m.facing = 1;
+    m.onGround = true;
+    g.cameraX = 260;
+    g.scrollTargetX = 360;
+    g.autopilot = true;
+    setActiveStage(1);
+    setCameraPct(Math.round((260 / maxCamX) * 100));
+  }, [maxCamX]);
+
+  const triggerManualJump = useCallback(() => {
+    const m = marioRef.current;
+    if (m.onGround && !m.winSequence) {
+      m.vy = -5.45;
+      m.onGround = false;
+      keysRef.current.jump = true;
+      playSfxRef.current("jump");
+      window.setTimeout(() => {
+        keysRef.current.jump = false;
+      }, 240);
     }
   }, []);
 
-  const jumpToStage = useCallback(
-    (stageIndex: number) => {
-      playSfx("start");
-      const maxScroll = getMaxScroll();
-      const target = Math.min(stageIndex * STAGE_SPACING, maxScroll);
-      setFacing(target >= targetWorldXRef.current ? "right" : "left");
-      targetWorldXRef.current = target;
-      setProgressPct(maxScroll > 0 ? Math.round((target / maxScroll) * 100) : 0);
-      if (!isJumpingRef.current) {
-        setAvatarState("run");
-        if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
-        runTimerRef.current = window.setTimeout(() => {
-          if (!isJumpingRef.current) setAvatarState("idle");
-        }, 450);
-      }
-    },
-    [playSfx]
-  );
-
-  const triggerJump = useCallback(() => {
-    if (isJumpingRef.current || pipeEnteredRef.current) return;
-    isJumpingRef.current = true;
-    jumpVelRef.current = 14;
-    setAvatarState("jump");
-    playSfx("jump");
-  }, [playSfx]);
-
-  const hitBlock = useCallback(
-    (idx: number) => {
-      const now = Date.now();
-      if (now - (blockCooldownRef.current[idx] ?? 0) < 400) return;
-      blockCooldownRef.current[idx] = now;
-
-      setBouncingBlock(idx);
-      window.setTimeout(() => setBouncingBlock((b) => (b === idx ? null : b)), 180);
-
-      const blk = SKY_BLOCKS[idx];
-      if (blk.type === "mystery" && !usedMysteryBlocks.includes(idx)) {
-        setUsedMysteryBlocks((prev) => [...prev, idx]);
-        collectCoin(`home-block-${idx}`, 2);
-      } else {
-        playSfx("blip");
-      }
-    },
-    [collectCoin, playSfx, usedMysteryBlocks]
-  );
-
+  // Wheel, Keyboard & Touch listeners
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      moveWorldBy(delta * 1.35);
+      driveScrollBy(delta);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -173,437 +388,1148 @@ export function MarioWorld() {
         return;
       }
 
-      if (e.code === "Space") {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
         e.preventDefault();
-        triggerJump();
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-        e.preventDefault();
-        moveWorldBy(150);
-      } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        e.preventDefault();
-        moveWorldBy(-150);
+      }
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        gameRef.current.autopilot = false;
+        keysRef.current.left = true;
+      }
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        gameRef.current.autopilot = false;
+        keysRef.current.right = true;
+      }
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        gameRef.current.autopilot = false;
+        if (!keysRef.current.jump) keysRef.current.jumpPressed = true;
+        keysRef.current.jump = true;
+      }
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyZ") {
+        keysRef.current.run = true;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") keysRef.current.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") keysRef.current.right = false;
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        keysRef.current.jump = false;
+      }
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyZ") {
+        keysRef.current.run = false;
       }
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      touchStartXRef.current = e.touches[0].clientX;
+      touchStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
     };
     const onTouchMove = (e: TouchEvent) => {
-      if (touchStartXRef.current === null) return;
-      const dx = touchStartXRef.current - e.touches[0].clientX;
-      touchStartXRef.current = e.touches[0].clientX;
-      moveWorldBy(dx * 2.2);
+      if (!touchStartRef.current) return;
+      const dx = touchStartRef.current.x - e.touches[0].clientX;
+      const dy = touchStartRef.current.y - e.touches[0].clientY;
+      touchStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
+      const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+      driveScrollBy(delta * 1.6);
     };
 
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: true });
 
     return () => {
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
     };
-  }, [moveWorldBy, triggerJump]);
+  }, [driveScrollBy]);
 
+  // Main 60fps 1985 NES Canvas Loop
   useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = LOGICAL_WIDTH;
+    canvas.height = LOGICAL_HEIGHT;
+
     let rafId = 0;
+    let lastReactSync = 0;
+
+    const isPitAtCol = (col: number) =>
+      worldRef.current.pits.some((p) => col >= p.startCol && col <= p.endCol);
+
+    const getSolidRectsNear = (x: number, w: number): SolidRect[] => {
+      const rects: SolidRect[] = [];
+      const minCol = Math.floor((x - 16) / TILE);
+      const maxCol = Math.floor((x + w + 16) / TILE);
+
+      for (let c = minCol; c <= maxCol; c++) {
+        if (c >= 0 && !isPitAtCol(c)) {
+          rects.push({ x: c * TILE, y: GROUND_Y, w: TILE, h: 32, kind: "ground" });
+        }
+      }
+      for (const b of worldRef.current.blocks) {
+        if (b.x + TILE >= x - 16 && b.x <= x + w + 16) {
+          rects.push({ x: b.x, y: b.baseY, w: TILE, h: TILE, kind: "block", ref: b });
+        }
+      }
+      for (const p of worldRef.current.pipes) {
+        const px = p.col * TILE;
+        const ph = p.heightTiles * TILE;
+        if (px + 32 >= x - 16 && px <= x + w + 16) {
+          rects.push({ x: px, y: GROUND_Y - ph, w: 32, h: ph, kind: "pipe" });
+        }
+      }
+      for (const s of worldRef.current.stairs) {
+        const sx = s.col * TILE;
+        if (sx + TILE >= x - 16 && sx <= x + w + 16) {
+          rects.push({ x: sx, y: s.row * TILE, w: TILE, h: TILE, kind: "stair" });
+        }
+      }
+      return rects;
+    };
+
+    const hitBlockFromBelow = (block: BlockEntity) => {
+      if (block.type === "used") return;
+      block.bumpOffset = -5;
+
+      if (block.type === "question") {
+        if (block.content === "mushroom") {
+          block.type = "used";
+          playSfxRef.current("powerup");
+          itemsRef.current.push({
+            type: "mushroom",
+            x: block.x,
+            y: block.baseY - 4,
+            targetY: block.baseY - 16,
+            emerging: true,
+            vx: 0.75,
+            vy: 0,
+            collected: false,
+          });
+        } else {
+          gameRef.current.coins += 1;
+          gameRef.current.score += 200;
+          const coinIdx = gameRef.current.blockHitIdCounter++;
+          collectCoinRef.current(`smb-qblock-${block.col}-${block.row}-${coinIdx}`, 2);
+          particlesRef.current.push({
+            type: "coin",
+            x: block.x + 4,
+            y: block.baseY - 16,
+            vy: -4.2,
+            timer: 24,
+          });
+          scoresRef.current.push({
+            x: block.x,
+            y: block.baseY - 18,
+            text: "200",
+            timer: 40,
+          });
+          block.coinsLeft -= 1;
+          if (block.coinsLeft <= 0) block.type = "used";
+        }
+      } else if (block.type === "brick" && marioRef.current.isSuper) {
+        playSfxRef.current("blip");
+        gameRef.current.score += 50;
+        const vels = [
+          [-1.4, -4.5],
+          [1.4, -4.5],
+          [-1.0, -2.6],
+          [1.0, -2.6],
+        ];
+        vels.forEach(([vx, vy], i) => {
+          particlesRef.current.push({
+            type: "brick",
+            x: block.x + (i % 2) * 8,
+            y: block.baseY + Math.floor(i / 2) * 8,
+            vx,
+            vy,
+          });
+        });
+        worldRef.current.blocks = worldRef.current.blocks.filter((b) => b !== block);
+      } else {
+        playSfxRef.current("blip");
+      }
+    };
+
+    const update = () => {
+      const g = gameRef.current;
+      const m = marioRef.current;
+      const k = keysRef.current;
+      g.animTick += 1;
+
+      for (const b of worldRef.current.blocks) {
+        if (b.bumpOffset < 0) {
+          b.bumpOffset = Math.min(0, b.bumpOffset + 0.8);
+        }
+      }
+
+      particlesRef.current = particlesRef.current.filter((p) => {
+        if (p.type === "coin") {
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.timer = (p.timer ?? 1) - 1;
+          return p.timer > 0;
+        }
+        p.x += p.vx ?? 0;
+        p.y += p.vy;
+        p.vy += 0.28;
+        return p.y < LOGICAL_HEIGHT + 20;
+      });
+
+      scoresRef.current = scoresRef.current.filter((fs) => {
+        fs.y -= 0.45;
+        fs.timer -= 1;
+        return fs.timer > 0;
+      });
+
+      if (m.winSequence) {
+        const wantsBack =
+          k.left || (g.autopilot && g.scrollTargetX < m.x - 6);
+        if (wantsBack) {
+          m.winSequence = false;
+        } else if (m.y + m.height < GROUND_Y) {
+          m.y += 2.0;
+          if (g.flagY < 12 * TILE - 16) g.flagY += 2.0;
+          k.jumpPressed = false;
+          return;
+        } else if (m.x < (CASTLE_COL + 1) * TILE + 8) {
+          m.facing = 1;
+          m.walkFrame += 0.25;
+          m.x += 1.2;
+          k.jumpPressed = false;
+          return;
+        } else {
+          m.winSequence = false;
+        }
+      }
+
+      if (m.invulnTimer > 0) m.invulnTimer -= 1;
+
+      // Direct Keyboard Movement (immediate response, no unwanted auto-moving)
+      const maxSpeed = k.run ? 3.8 : 2.8;
+      const accel = m.onGround ? 0.45 : 0.25;
+      const friction = m.onGround ? 0.52 : 0.08;
+
+      if (k.left || k.right) {
+        g.autopilot = false;
+      }
+
+      if (g.autopilot) {
+        const dx = g.scrollTargetX - m.x;
+        if (Math.abs(dx) <= 4) {
+          m.vx = 0;
+          g.autopilot = false;
+        } else {
+          m.facing = dx > 0 ? 1 : -1;
+          const desiredSpeed = Math.min(3.6, Math.max(1.8, Math.abs(dx) * 0.12));
+          m.vx = m.facing * desiredSpeed;
+
+          // Jump ONLY when required (pipe/wall/pit/goomba ahead or '?' block overhead)
+          if (m.onGround) {
+            const lookDir = m.facing;
+            const probeX = m.x + (lookDir > 0 ? m.width + 14 : -14);
+            const probeCol = Math.floor(probeX / TILE);
+            const hasPitAhead = isPitAtCol(probeCol);
+
+            const solidsAhead = getSolidRectsNear(m.x + lookDir * 22, m.width);
+            const wallAhead = solidsAhead.some(
+              (r) =>
+                r.kind !== "ground" &&
+                aabbOverlap(
+                  m.x + lookDir * 22,
+                  m.y + 2,
+                  m.width,
+                  m.height - 4,
+                  r.x,
+                  r.y,
+                  r.w,
+                  r.h
+                )
+            );
+
+            const goombaAhead = worldRef.current.enemies.some(
+              (e) =>
+                e.alive &&
+                !e.squished &&
+                Math.abs(e.x - (m.x + lookDir * 24)) < 18 &&
+                Math.abs(e.y - m.y) < 18
+            );
+
+            const qBlockOverhead = worldRef.current.blocks.some(
+              (b) =>
+                b.type === "question" &&
+                Math.abs(b.x - m.x) < 10 &&
+                b.baseY < m.y &&
+                m.y - b.baseY <= 72
+            );
+
+            if (hasPitAhead || wallAhead || goombaAhead || qBlockOverhead) {
+              m.vy = -5.65;
+              m.onGround = false;
+              playSfxRef.current("jump");
+            }
+          }
+        }
+      } else if (k.left && !k.right) {
+        m.facing = -1;
+        m.vx = m.vx > 0 ? m.vx - accel * 2.2 : Math.max(-maxSpeed, m.vx - accel);
+      } else if (k.right && !k.left) {
+        m.facing = 1;
+        m.vx = m.vx < 0 ? m.vx + accel * 2.2 : Math.min(maxSpeed, m.vx + accel);
+      } else {
+        m.vx = Math.abs(m.vx) <= friction ? 0 : m.vx - Math.sign(m.vx) * friction;
+      }
+
+      // Horizontal collision
+      const prevX = m.x;
+      m.x = Math.max(8, Math.min((LEVEL_COLS + 3) * TILE, m.x + m.vx));
+      let solids = getSolidRectsNear(m.x, m.width);
+      for (const r of solids) {
+        if (aabbOverlap(m.x, m.y, m.width, m.height, r.x, r.y, r.w, r.h)) {
+          if (m.vx > 0) {
+            m.x = r.x - m.width;
+            if (g.autopilot && m.onGround) {
+              m.vy = -5.55;
+              m.onGround = false;
+            } else {
+              m.vx = 0;
+            }
+          } else if (m.vx < 0) {
+            m.x = r.x + r.w;
+            if (g.autopilot && m.onGround) {
+              m.vy = -5.55;
+              m.onGround = false;
+            } else {
+              m.vx = 0;
+            }
+          }
+        }
+      }
+
+      // Vertical physics
+      if (k.jumpPressed && m.onGround) {
+        m.vy = Math.abs(m.vx) > 2.0 ? -5.65 : -5.25;
+        m.onGround = false;
+        playSfxRef.current("jump");
+      }
+
+      // Full NES held-jump arc when autopilot is clearing pipes/stairs/pits
+      const gravity = m.vy < 0 && (k.jump || g.autopilot) ? 0.155 : 0.34;
+      m.vy = Math.min(5.2, m.vy + gravity);
+      m.y += m.vy;
+      m.onGround = false;
+
+      solids = getSolidRectsNear(m.x, m.width);
+      for (const r of solids) {
+        if (aabbOverlap(m.x, m.y, m.width, m.height, r.x, r.y, r.w, r.h)) {
+          if (m.vy > 0) {
+            m.y = r.y - m.height;
+            m.vy = 0;
+            m.onGround = true;
+          } else if (m.vy < 0) {
+            m.y = r.y + r.h;
+            m.vy = 0;
+            if (r.kind === "block" && r.ref) hitBlockFromBelow(r.ref);
+          }
+        }
+      }
+
+      if (m.onGround && Math.abs(m.vx) > 0.15) {
+        m.walkFrame += Math.abs(m.vx) * 0.16;
+      } else if (m.onGround) {
+        m.walkFrame = 0;
+      }
+
+      // Respawn smoothly above nearest safe ground if fallen in pit
+      if (m.y > LOGICAL_HEIGHT + 8) {
+        m.x = Math.max(42, prevX - 32);
+        m.y = 40;
+        m.vy = 0;
+      }
+
+      // Flagpole win trigger at FLAG_COL (hides banner if player moves back left)
+      const flagX = FLAG_COL * TILE + 6;
+      if (!g.flagTriggered && m.x + m.width >= flagX) {
+        g.flagTriggered = true;
+        m.winSequence = true;
+        m.x = flagX - m.width + 2;
+        m.vx = 0;
+        m.vy = 0;
+        g.score += 1000;
+        collectCoinRef.current("smb-flagpole-clear", 10);
+        playSfxRef.current("powerup");
+        setCourseCleared(true);
+      } else if (g.flagTriggered) {
+        if (m.x < (FLAG_COL - 4) * TILE) {
+          setCourseCleared(false);
+        } else if (m.x + m.width >= flagX) {
+          setCourseCleared(true);
+        }
+      }
+
+      // Bidirectional smooth NES camera
+      const targetCam = Math.max(0, Math.min(maxCamX, m.x - LOGICAL_WIDTH * 0.32));
+      g.cameraX += (targetCam - g.cameraX) * 0.14;
+
+      // Update Super Mushrooms
+      for (const item of itemsRef.current) {
+        if (item.collected) continue;
+        if (item.emerging) {
+          item.y -= 0.4;
+          if (item.y <= item.targetY) {
+            item.y = item.targetY;
+            item.emerging = false;
+          }
+          continue;
+        }
+        item.x += item.vx;
+        const iRects = getSolidRectsNear(item.x, 16);
+        for (const r of iRects) {
+          if (aabbOverlap(item.x, item.y, 16, 16, r.x, r.y, r.w, r.h)) {
+            item.x = item.vx > 0 ? r.x - 16 : r.x + r.w;
+            item.vx = -item.vx;
+          }
+        }
+        item.vy = Math.min(4.5, item.vy + 0.25);
+        item.y += item.vy;
+        for (const r of iRects) {
+          if (aabbOverlap(item.x, item.y, 16, 16, r.x, r.y, r.w, r.h) && item.vy > 0) {
+            item.y = r.y - 16;
+            item.vy = 0;
+          }
+        }
+        if (aabbOverlap(m.x, m.y, m.width, m.height, item.x, item.y, 16, 16)) {
+          item.collected = true;
+          g.score += 1000;
+          playSfxRef.current("powerup");
+          if (!m.isSuper) {
+            m.isSuper = true;
+            m.y -= 16;
+            m.height = 32;
+          }
+        }
+      }
+
+      // Update Goombas
+      for (const e of worldRef.current.enemies) {
+        if (!e.alive) continue;
+        if (e.squished) {
+          e.squishTimer -= 1;
+          if (e.squishTimer <= 0) e.alive = false;
+          continue;
+        }
+        if (e.x > g.cameraX + LOGICAL_WIDTH + 48) continue;
+
+        e.x += e.vx;
+        const eRects = getSolidRectsNear(e.x, 16);
+        for (const r of eRects) {
+          if (aabbOverlap(e.x, e.y, 16, 16, r.x, r.y, r.w, r.h)) {
+            e.x = e.vx > 0 ? r.x - 16 : r.x + r.w;
+            e.vx = -e.vx;
+          }
+        }
+        e.vy = Math.min(4.5, e.vy + 0.25);
+        e.y += e.vy;
+        for (const r of eRects) {
+          if (aabbOverlap(e.x, e.y, 16, 16, r.x, r.y, r.w, r.h) && e.vy > 0) {
+            e.y = r.y - 16;
+            e.vy = 0;
+          }
+        }
+
+        if (aabbOverlap(m.x, m.y, m.width, m.height, e.x + 1, e.y + 2, 14, 14)) {
+          const mBottom = m.y + m.height;
+          if (m.vy > 0 && mBottom - m.vy <= e.y + 10) {
+            e.squished = true;
+            e.squishTimer = 26;
+            m.vy = -3.4;
+            g.score += 100;
+            collectCoinRef.current(`smb-goomba-${Math.round(e.x)}`, 3);
+            scoresRef.current.push({ x: e.x, y: e.y - 4, text: "100", timer: 40 });
+            playSfxRef.current("coin");
+          } else if (m.invulnTimer === 0 && m.isSuper) {
+            m.isSuper = false;
+            m.height = 16;
+            m.y += 16;
+            m.invulnTimer = 80;
+          }
+        }
+      }
+
+      k.jumpPressed = false;
+    };
+
+    const drawCloud = (x: number, y: number, size = 1) => {
+      for (let i = 0; i < size; i++) {
+        const px = Math.round(x + i * 24);
+        const py = Math.round(y);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(px + 6, py - 1, 14, 24);
+        ctx.fillRect(px + 2, py + 4, 22, 18);
+        ctx.fillRect(px - 1, py + 9, 28, 11);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(px + 7, py, 12, 20);
+        ctx.fillRect(px + 3, py + 5, 20, 15);
+        ctx.fillRect(px, py + 10, 26, 9);
+        ctx.fillStyle = "#3CBCFC";
+        ctx.fillRect(px + 2, py + 18, 6, 2);
+        ctx.fillRect(px + 10, py + 19, 8, 2);
+        ctx.fillRect(px + 20, py + 18, 5, 2);
+      }
+    };
+
+    const drawHill = (x: number, y: number, large = false) => {
+      const w = large ? 80 : 52;
+      const h = large ? 36 : 22;
+      const px = Math.round(x);
+      const py = Math.round(y - h);
+      ctx.fillStyle = "#000000";
+      for (let row = 0; row < h; row++) {
+        const span = Math.min(w, Math.floor((row + 4) * (w / h)));
+        const left = px + Math.floor((w - span) / 2);
+        ctx.fillRect(left - 1, py + row, span + 2, 1);
+      }
+      ctx.fillStyle = "#00A800";
+      for (let row = 1; row < h; row++) {
+        const span = Math.min(w - 2, Math.floor((row + 3) * ((w - 2) / h)));
+        const left = px + Math.floor((w - span) / 2);
+        ctx.fillRect(left, py + row, span, 1);
+      }
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(px + Math.floor(w * 0.56), py + 7, 2, 4);
+      ctx.fillRect(px + Math.floor(w * 0.66), py + 10, 2, 4);
+    };
+
+    const drawBush = (x: number, y: number, humps = 1) => {
+      for (let i = 0; i < humps; i++) {
+        const bx = Math.round(x + i * 20);
+        const by = Math.round(y - 16);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(bx + 5, by - 1, 14, 17);
+        ctx.fillRect(bx + 1, by + 4, 22, 12);
+        ctx.fillRect(bx - 1, by + 9, 26, 7);
+        ctx.fillStyle = "#80D010";
+        ctx.fillRect(bx + 6, by, 12, 16);
+        ctx.fillRect(bx + 2, by + 5, 20, 11);
+        ctx.fillRect(bx, by + 10, 24, 6);
+        ctx.fillStyle = "#B8F818";
+        ctx.fillRect(bx + 7, by + 2, 4, 2);
+        ctx.fillRect(bx + 3, by + 7, 3, 2);
+      }
+    };
+
+    const drawGroundTile = (x: number, y: number) => {
+      ctx.fillStyle = "#D82800";
+      ctx.fillRect(x, y, 16, 16);
+      ctx.fillStyle = "#FC9838";
+      ctx.fillRect(x, y, 15, 2);
+      ctx.fillRect(x, y, 2, 15);
+      ctx.fillRect(x + 9, y + 8, 6, 2);
+      ctx.fillRect(x + 9, y + 8, 2, 7);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(x + 15, y, 1, 16);
+      ctx.fillRect(x, y + 15, 16, 1);
+      ctx.fillRect(x + 8, y + 7, 8, 1);
+      ctx.fillRect(x + 8, y + 7, 1, 9);
+      ctx.fillRect(x + 3, y + 11, 5, 1);
+      ctx.fillRect(x + 3, y + 11, 1, 4);
+    };
+
+    const drawBrickBlock = (x: number, y: number) => {
+      ctx.fillStyle = "#D82800";
+      ctx.fillRect(x, y, 16, 16);
+      ctx.fillStyle = "#FC9838";
+      ctx.fillRect(x, y, 16, 1);
+      ctx.fillRect(x, y + 8, 16, 1);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(x, y + 3, 16, 1);
+      ctx.fillRect(x, y + 7, 16, 1);
+      ctx.fillRect(x, y + 11, 16, 1);
+      ctx.fillRect(x, y + 15, 16, 1);
+      ctx.fillRect(x + 7, y, 1, 4);
+      ctx.fillRect(x + 15, y, 1, 4);
+      ctx.fillRect(x + 3, y + 4, 1, 4);
+      ctx.fillRect(x + 11, y + 4, 1, 4);
+      ctx.fillRect(x + 7, y + 8, 1, 4);
+      ctx.fillRect(x + 15, y + 8, 1, 4);
+      ctx.fillRect(x + 3, y + 12, 1, 4);
+      ctx.fillRect(x + 11, y + 12, 1, 4);
+    };
+
+    const drawQuestionBlock = (x: number, y: number) => {
+      const phase = Math.floor(gameRef.current.animTick / 12) % 4;
+      const colors = ["#FC9838", "#F8D878", "#C84C0C", "#F8D878"];
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(x, y, 16, 16);
+      ctx.fillStyle = colors[phase];
+      ctx.fillRect(x + 1, y + 1, 14, 14);
+      ctx.fillStyle = "#FCBCB0";
+      ctx.fillRect(x + 1, y + 1, 14, 1);
+      ctx.fillRect(x + 1, y + 1, 1, 14);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(x + 2, y + 2, 1, 1);
+      ctx.fillRect(x + 13, y + 2, 1, 1);
+      ctx.fillRect(x + 2, y + 13, 1, 1);
+      ctx.fillRect(x + 13, y + 13, 1, 1);
+      const drawGlyph = (ox: number, oy: number, color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + 5 + ox, y + 3 + oy, 6, 2);
+        ctx.fillRect(x + 4 + ox, y + 4 + oy, 2, 2);
+        ctx.fillRect(x + 9 + ox, y + 4 + oy, 2, 4);
+        ctx.fillRect(x + 7 + ox, y + 7 + oy, 3, 2);
+        ctx.fillRect(x + 7 + ox, y + 9 + oy, 2, 1);
+        ctx.fillRect(x + 7 + ox, y + 11 + oy, 2, 2);
+      };
+      drawGlyph(1, 1, "#000000");
+      drawGlyph(0, 0, "#7C2C00");
+    };
+
+    const drawPipe = (px: number, heightTiles: number) => {
+      const totalH = heightTiles * TILE;
+      const topY = GROUND_Y - totalH;
+      const bodyX = px + 2;
+      const bodyW = 28;
+      const bodyY = topY + 16;
+      const bodyH = totalH - 16;
+      if (bodyH > 0) {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(bodyX, bodyY, bodyW, bodyH);
+        ctx.fillStyle = "#00A800";
+        ctx.fillRect(bodyX + 1, bodyY, bodyW - 2, bodyH);
+        ctx.fillStyle = "#80D010";
+        ctx.fillRect(bodyX + 3, bodyY, 4, bodyH);
+        ctx.fillRect(bodyX + 9, bodyY, 2, bodyH);
+        ctx.fillStyle = "#005800";
+        ctx.fillRect(bodyX + 20, bodyY, 3, bodyH);
+        ctx.fillRect(bodyX + 24, bodyY, 3, bodyH);
+      }
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(px, topY, 32, 16);
+      ctx.fillStyle = "#00A800";
+      ctx.fillRect(px + 1, topY + 1, 30, 14);
+      ctx.fillStyle = "#80D010";
+      ctx.fillRect(px + 2, topY + 2, 5, 12);
+      ctx.fillRect(px + 9, topY + 2, 2, 12);
+      ctx.fillStyle = "#005800";
+      ctx.fillRect(px + 22, topY + 2, 4, 12);
+      ctx.fillRect(px + 27, topY + 2, 4, 12);
+    };
+
+    const render = () => {
+      const g = gameRef.current;
+      const m = marioRef.current;
+
+      ctx.fillStyle = "#5C94FC";
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      ctx.save();
+      ctx.translate(-Math.round(g.cameraX), 0);
+
+      for (const s of worldRef.current.scenery) {
+        if (s.x + 100 < g.cameraX || s.x - 40 > g.cameraX + LOGICAL_WIDTH) continue;
+        if (s.type === "cloud") drawCloud(s.x, s.y, s.size);
+        else if (s.type === "hill") drawHill(s.x, s.y, s.large);
+        else drawBush(s.x, s.y, s.humps);
+      }
+
+      // Flagpole + End Castle
+      const fx = FLAG_COL * TILE + 6;
+      ctx.fillStyle = "#80D010";
+      ctx.fillRect(fx + 1, 3 * TILE, 2, 9 * TILE);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(fx - 2, 3 * TILE - 6, 8, 8);
+      ctx.fillStyle = "#80D010";
+      ctx.fillRect(fx - 1, 3 * TILE - 5, 6, 6);
+      const fy = Math.round(g.flagY);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(fx - 14, fy, 15, 12);
+      ctx.fillStyle = "#80D010";
+      ctx.fillRect(fx - 13, fy + 1, 13, 10);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(fx - 7, fy + 4, 4, 4);
+
+      const cx = CASTLE_COL * TILE;
+      const cy = GROUND_Y - 80;
+      ctx.fillStyle = "#D82800";
+      ctx.fillRect(cx + 8, cy + 32, 64, 48);
+      ctx.fillRect(cx + 20, cy + 8, 40, 24);
+      for (let i = 0; i < 5; i++) ctx.fillRect(cx + 8 + i * 14, cy + 26, 8, 6);
+      for (let i = 0; i < 3; i++) ctx.fillRect(cx + 20 + i * 16, cy + 2, 8, 6);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(cx + 32, cy + 56, 16, 24);
+      ctx.fillRect(cx + 34, cy + 52, 12, 4);
+
+      const startCol = Math.max(0, Math.floor(g.cameraX / TILE) - 1);
+      const endCol = Math.min(
+        LEVEL_COLS + 12,
+        Math.ceil((g.cameraX + LOGICAL_WIDTH) / TILE) + 1
+      );
+      for (let c = startCol; c <= endCol; c++) {
+        if (!isPitAtCol(c)) {
+          drawGroundTile(c * TILE, GROUND_Y);
+          drawGroundTile(c * TILE, GROUND_Y + 16);
+        }
+      }
+
+      for (const s of worldRef.current.stairs) {
+        if (s.col >= startCol && s.col <= endCol) {
+          const sx = s.col * TILE;
+          const sy = s.row * TILE;
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(sx, sy, 16, 16);
+          ctx.fillStyle = "#D82800";
+          ctx.fillRect(sx + 1, sy + 1, 14, 14);
+          ctx.fillStyle = "#FC9838";
+          ctx.fillRect(sx + 1, sy + 1, 14, 2);
+          ctx.fillRect(sx + 1, sy + 1, 2, 14);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(sx + 4, sy + 4, 8, 8);
+          ctx.fillStyle = "#D82800";
+          ctx.fillRect(sx + 5, sy + 5, 6, 6);
+        }
+      }
+
+      for (const item of itemsRef.current) {
+        if (!item.collected) {
+          const ix = Math.round(item.x);
+          const iy = Math.round(item.y);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ix + 4, iy, 8, 2);
+          ctx.fillRect(ix + 2, iy + 2, 12, 2);
+          ctx.fillRect(ix + 1, iy + 4, 14, 7);
+          ctx.fillStyle = "#D82800";
+          ctx.fillRect(ix + 5, iy + 1, 6, 2);
+          ctx.fillRect(ix + 3, iy + 3, 10, 2);
+          ctx.fillRect(ix + 2, iy + 5, 12, 5);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(ix + 6, iy + 2, 4, 3);
+          ctx.fillRect(ix + 2, iy + 6, 3, 3);
+          ctx.fillRect(ix + 11, iy + 6, 3, 3);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ix + 4, iy + 11, 8, 5);
+          ctx.fillStyle = "#FCBCB0";
+          ctx.fillRect(ix + 5, iy + 11, 6, 4);
+        }
+      }
+
+      for (const b of worldRef.current.blocks) {
+        if (b.col < startCol || b.col > endCol) continue;
+        const dy = Math.round(b.baseY + b.bumpOffset);
+        if (b.type === "question") drawQuestionBlock(b.x, dy);
+        else if (b.type === "brick") drawBrickBlock(b.x, dy);
+        else {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(b.x, dy, 16, 16);
+          ctx.fillStyle = "#9C4A00";
+          ctx.fillRect(b.x + 1, dy + 1, 14, 14);
+        }
+      }
+
+      for (const p of worldRef.current.pipes) {
+        if (p.col + 2 >= startCol && p.col <= endCol) {
+          drawPipe(p.col * TILE, p.heightTiles);
+        }
+      }
+
+      for (const e of worldRef.current.enemies) {
+        if (!e.alive || e.x + 20 < g.cameraX || e.x - 20 > g.cameraX + LOGICAL_WIDTH) {
+          continue;
+        }
+        const ex = Math.round(e.x);
+        const ey = Math.round(e.y);
+        if (e.squished) {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ex + 1, ey + 10, 14, 6);
+          ctx.fillStyle = "#C84C0C";
+          ctx.fillRect(ex + 2, ey + 11, 12, 3);
+          ctx.fillStyle = "#FCBCB0";
+          ctx.fillRect(ex + 4, ey + 14, 8, 2);
+        } else {
+          const step = Math.floor(g.animTick / 10) % 2;
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ex + 5, ey, 6, 2);
+          ctx.fillRect(ex + 3, ey + 2, 10, 2);
+          ctx.fillRect(ex + 1, ey + 4, 14, 6);
+          ctx.fillStyle = "#C84C0C";
+          ctx.fillRect(ex + 6, ey + 1, 4, 2);
+          ctx.fillRect(ex + 4, ey + 3, 8, 2);
+          ctx.fillRect(ex + 2, ey + 5, 12, 4);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ex + 4, ey + 4, 2, 1);
+          ctx.fillRect(ex + 10, ey + 4, 2, 1);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(ex + 4, ey + 5, 2, 3);
+          ctx.fillRect(ex + 10, ey + 5, 2, 3);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ex + 5, ey + 6, 1, 2);
+          ctx.fillRect(ex + 10, ey + 6, 1, 2);
+          ctx.fillStyle = "#FCBCB0";
+          ctx.fillRect(ex + 5, ey + 10, 6, 3);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(ex + 2, ey + (step === 0 ? 13 : 12), 5, 3);
+          ctx.fillRect(ex + 9, ey + (step === 0 ? 12 : 13), 5, 3);
+        }
+      }
+
+      for (const p of particlesRef.current) {
+        if (p.type === "coin") {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 8, 12);
+          ctx.fillStyle = "#FC9838";
+          ctx.fillRect(Math.round(p.x) + 1, Math.round(p.y) + 1, 6, 10);
+          ctx.fillStyle = "#F8D878";
+          ctx.fillRect(Math.round(p.x) + 3, Math.round(p.y) + 2, 2, 8);
+        } else {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 7, 7);
+          ctx.fillStyle = "#D82800";
+          ctx.fillRect(Math.round(p.x) + 1, Math.round(p.y) + 1, 5, 5);
+        }
+      }
+
+      // Draw Mario (or chosen character palette)
+      if (!(m.invulnTimer > 0 && Math.floor(m.invulnTimer / 3) % 2 === 0)) {
+        const pal = AVATAR_HERO_COLORS[avatarRef.current] ?? AVATAR_HERO_COLORS.mario;
+        const mx = Math.round(m.x) - 2;
+        const my = Math.round(m.y);
+        ctx.save();
+        if (m.facing === -1) {
+          ctx.translate(mx + 16, my);
+          ctx.scale(-1, 1);
+        } else {
+          ctx.translate(mx, my);
+        }
+
+        if (!m.isSuper) {
+          ctx.fillStyle = pal.red;
+          ctx.fillRect(4, 0, 7, 2);
+          ctx.fillRect(3, 2, 11, 2);
+          ctx.fillStyle = pal.brown;
+          ctx.fillRect(3, 4, 4, 4);
+          ctx.fillStyle = pal.skin;
+          ctx.fillRect(6, 4, 7, 5);
+          ctx.fillRect(11, 6, 3, 2);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(9, 4, 1, 2);
+          ctx.fillRect(9, 7, 4, 1);
+          if (pal.red === "#09090b") {
+            ctx.fillStyle = "#09090b";
+            ctx.fillRect(6, 6, 8, 3);
+          }
+          ctx.fillStyle = pal.red;
+          ctx.fillRect(3, 9, 9, 4);
+          ctx.fillStyle = pal.brown;
+          ctx.fillRect(5, 9, 2, 4);
+          ctx.fillRect(8, 9, 2, 4);
+          ctx.fillRect(4, 12, 8, 2);
+          ctx.fillStyle = "#F8D878";
+          ctx.fillRect(6, 11, 1, 1);
+          ctx.fillRect(9, 11, 1, 1);
+          ctx.fillStyle = pal.skin;
+          ctx.fillRect(2, 10, 2, 2);
+          ctx.fillRect(12, 10, 2, 2);
+          ctx.fillStyle = pal.brown;
+          const frame = Math.floor(m.walkFrame) % 3;
+          if (!m.onGround) {
+            ctx.fillRect(2, 13, 4, 3);
+            ctx.fillRect(10, 12, 4, 3);
+          } else if (frame === 1) {
+            ctx.fillRect(2, 14, 4, 2);
+            ctx.fillRect(10, 14, 4, 2);
+          } else {
+            ctx.fillRect(3, 14, 4, 2);
+            ctx.fillRect(9, 14, 4, 2);
+          }
+        } else {
+          ctx.fillStyle = pal.red;
+          ctx.fillRect(4, 0, 8, 3);
+          ctx.fillRect(3, 3, 12, 2);
+          ctx.fillStyle = pal.brown;
+          ctx.fillRect(3, 5, 4, 6);
+          ctx.fillStyle = pal.skin;
+          ctx.fillRect(6, 5, 8, 8);
+          ctx.fillRect(12, 8, 3, 3);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(10, 6, 1, 3);
+          ctx.fillRect(10, 10, 4, 2);
+          if (pal.red === "#09090b") {
+            ctx.fillStyle = "#09090b";
+            ctx.fillRect(6, 9, 9, 4);
+          }
+          ctx.fillStyle = pal.red;
+          ctx.fillRect(2, 13, 12, 8);
+          ctx.fillStyle = pal.brown;
+          ctx.fillRect(5, 13, 2, 9);
+          ctx.fillRect(9, 13, 2, 9);
+          ctx.fillRect(4, 20, 8, 6);
+          ctx.fillStyle = "#F8D878";
+          ctx.fillRect(6, 17, 1, 2);
+          ctx.fillRect(9, 17, 1, 2);
+          ctx.fillStyle = pal.skin;
+          ctx.fillRect(1, 16, 2, 4);
+          ctx.fillRect(13, 16, 2, 4);
+          ctx.fillStyle = pal.brown;
+          ctx.fillRect(2, 26, 5, 6);
+          ctx.fillRect(9, 26, 5, 6);
+        }
+        ctx.restore();
+      }
+
+      ctx.font = '7px "Press Start 2P", monospace';
+      for (const fs of scoresRef.current) {
+        ctx.fillStyle = "#000000";
+        ctx.fillText(fs.text, Math.round(fs.x) + 1, Math.round(fs.y) + 1);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(fs.text, Math.round(fs.x), Math.round(fs.y));
+      }
+
+      ctx.restore();
+    };
 
     const tick = () => {
-      const diff = targetWorldXRef.current - worldXRef.current;
-      if (Math.abs(diff) > 0.25) {
-        worldXRef.current += state.reducedMotion ? diff : diff * 0.12;
-      } else {
-        worldXRef.current = targetWorldXRef.current;
+      if (!reducedMotionRef.current) {
+        update();
       }
+      render();
 
-      const wx = worldXRef.current;
       if (worldLayerRef.current) {
-        worldLayerRef.current.style.transform = `translate3d(${-wx}px, 0, 0)`;
-      }
-      if (cloudsLayerRef.current) {
-        cloudsLayerRef.current.style.transform = `translate3d(${-wx * 0.2}px, 0, 0)`;
-      }
-      if (hillsLayerRef.current) {
-        hillsLayerRef.current.style.transform = `translate3d(${-wx * 0.45}px, 0, 0)`;
+        const pct = (gameRef.current.cameraX / LOGICAL_WIDTH) * 100;
+        worldLayerRef.current.style.transform = `translate3d(-${pct}%, 0, 0)`;
       }
 
-      if (isJumpingRef.current) {
-        jumpYRef.current += jumpVelRef.current;
-        jumpVelRef.current -= 0.72;
-        if (jumpYRef.current <= 0) {
-          jumpYRef.current = 0;
-          jumpVelRef.current = 0;
-          isJumpingRef.current = false;
-          setAvatarState("land");
-          window.setTimeout(() => setAvatarState("idle"), 110);
-        }
-        setJumpY(jumpYRef.current);
+      const now = performance.now();
+      if (now - lastReactSync > 120) {
+        lastReactSync = now;
+        const g = gameRef.current;
+        const cx = g.cameraX;
+        const nextStage =
+          cx < 200 ? 0 : cx < 560 ? 1 : cx < 920 ? 2 : cx < 1260 ? 3 : 4;
+        setActiveStage((prev) => (prev === nextStage ? prev : nextStage));
+        const nextPct = Math.min(100, Math.round((cx / maxCamX) * 100));
+        setCameraPct((prev) => (prev === nextPct ? prev : nextPct));
       }
-
-      const avatarScreenX = Math.min(Math.max(window.innerWidth * 0.14, 56), 180);
-      const avatarWorldX = wx + avatarScreenX;
-      const avatarY = jumpYRef.current;
-
-      // Coin pickup
-      for (const coin of HOME_COINS) {
-        if (hasCollectedCoin(coin.id)) continue;
-        const dx = Math.abs(avatarWorldX - coin.x);
-        const dy = Math.abs(avatarY + 24 - coin.yOffset);
-        if (dx < 45 && dy < 45) {
-          collectCoin(coin.id, 4);
-        }
-      }
-
-      // Hit floating bricks & mystery blocks when jumping up
-      if (jumpVelRef.current > 0 && avatarY >= 78 && avatarY <= 125) {
-        SKY_BLOCKS.forEach((blk, idx) => {
-          if (Math.abs(avatarWorldX - (blk.x + 22)) < 36) {
-            hitBlock(idx);
-          }
-        });
-      }
-
-      // Jumping into/onto the green pipe transitions to Events
-      if (
-        !pipeEnteredRef.current &&
-        Math.abs(avatarWorldX - (PIPE_X + 72)) < 95 &&
-        avatarY > 25
-      ) {
-        pipeEnteredRef.current = true;
-        setEnteringPipe(true);
-        playSfx("powerup");
-        window.setTimeout(() => {
-          router.push("/events");
-        }, 420);
-      }
-
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
-    };
-  }, [state.reducedMotion, collectCoin, hasCollectedCoin, hitBlock, playSfx, router]);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [maxCamX]);
+
+  // activeStage (0..4) is synced only when crossing milestone thresholds
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-[#5c94fc] pt-14 sm:pt-16 select-none">
-      {/* Classic Mario Sky */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#3b82f6] via-[#5c94fc] to-[#93c5fd]" />
+    <div className="relative h-dvh w-full overflow-hidden bg-[#5C94FC] pt-14 sm:pt-16 select-none">
+      {/* FULL-BLEED PIXELATED 1985 SUPER MARIO BROS WORLD 1-1 CANVAS */}
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full block"
+        style={{ imageRendering: "pixelated" }}
+      />
 
-      {/* Parallax Clouds */}
-      <div
-        ref={cloudsLayerRef}
-        className="absolute top-20 left-0 h-44 pointer-events-none will-change-transform"
-        style={{ width: `${WORLD_WIDTH}px` }}
-      >
-        {[180, 740, 1400, 2100, 2900, 3700, 4600, 5500, 6400, 7300, 8200, 9100].map(
-          (cx, i) => (
-            <div
-              key={i}
-              className="absolute flex items-end"
-              style={{ left: cx, top: i % 2 === 0 ? 12 : 48 }}
-            >
-              <div className="w-28 h-9 bg-white border-b-4 border-[#cbd5e1] rounded-full relative">
-                <div className="absolute -top-4 left-4 w-11 h-7 bg-white rounded-full" />
-                <div className="absolute -top-6 left-10 w-12 h-8 bg-white rounded-full" />
-              </div>
+      {/* STAGE 0 OPENING HERO (Disappears immediately when Start Game clicked or scrolled past) */}
+      {activeStage === 0 && (
+        <section className="fixed inset-x-0 top-16 bottom-16 z-20 px-4 flex items-center justify-center text-center pointer-events-none">
+          <div className="max-w-4xl mx-auto pointer-events-auto">
+            <div className="relative w-64 sm:w-[380px] md:w-[440px] h-22 sm:h-28 md:h-32 mx-auto mb-2 drop-shadow-[0_6px_0_rgba(0,0,0,0.7)]">
+              <Image
+                src="/assets/logo.png"
+                alt="D³ FEST '26"
+                fill
+                priority
+                className="object-contain"
+              />
             </div>
-          )
-        )}
-      </div>
 
-      {/* Parallax Hills */}
-      <div
-        ref={hillsLayerRef}
-        className="absolute bottom-24 left-0 h-44 pointer-events-none will-change-transform"
-        style={{ width: `${WORLD_WIDTH}px` }}
-      >
-        {[120, 880, 1750, 2650, 3550, 4450, 5350, 6250, 7150, 8050, 8950].map(
-          (hx, i) => (
-            <div
-              key={i}
-              className="absolute bottom-0 w-60 h-32 bg-[#22c55e] border-t-4 border-x-4 border-[#15803d] rounded-t-full"
-              style={{ left: hx }}
-            >
-              <div className="w-4 h-6 bg-[#15803d] rounded-full mx-auto mt-7 opacity-50" />
+            <h1 className="font-mario text-lg sm:text-3xl md:text-4xl text-[#ffe600] drop-shadow-[4px_4px_0_#000] mb-2">
+              {FEST_CONFIG.motto}
+            </h1>
+
+            <div className="inline-block bg-[#070b1e]/80 border-2 border-black px-4 py-1.5 mb-4 shadow-[4px_4px_0_#000]">
+              <p className="font-pixel text-[9px] sm:text-xs text-white">
+                {FEST_CONFIG.tagline} • {FEST_CONFIG.organization}
+              </p>
+              <p className="font-vt323 text-xl sm:text-2xl text-[#ffe600] leading-tight">
+                DATES: 4-7 FEB 2027 • {FEST_CONFIG.stats.days.toUpperCase()} NON-STOP
+              </p>
             </div>
-          )
-        )}
-      </div>
 
-      {/* Foreground World Layer */}
-      <div
-        ref={worldLayerRef}
-        className="absolute inset-0 will-change-transform"
-        style={{ width: `${WORLD_WIDTH}px` }}
-      >
-        {/* Hittable Floating Mystery (?) & Brick Blocks */}
-        {SKY_BLOCKS.map((b, i) => {
-          const isBouncing = bouncingBlock === i;
-          const isUsed = usedMysteryBlocks.includes(i) || hasCollectedCoin(`home-block-${i}`);
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => hitBlock(i)}
-              className={`absolute w-11 h-11 border-4 flex items-center justify-center font-pixel text-lg shadow-[4px_4px_0_rgba(0,0,0,0.4)] z-20 cursor-pointer transition-transform duration-150 ${
-                isBouncing ? "-translate-y-4" : "translate-y-0"
-              } ${
-                b.type === "mystery"
-                  ? isUsed
-                    ? "bg-[#92400e] border-[#451a03] text-[#451a03]"
-                    : "bg-[#fbbf24] border-[#78350f] text-[#78350f]"
-                  : "bg-[#b45309] border-[#451a03]"
-              }`}
-              style={{
-                left: `${b.x}px`,
-                bottom: `${b.y}px`,
-                backgroundImage:
-                  b.type === "brick"
-                    ? "repeating-linear-gradient(0deg, rgba(0,0,0,0.25) 0px, rgba(0,0,0,0.25) 2px, transparent 2px, transparent 14px)"
-                    : undefined,
-              }}
-              aria-label={b.type === "mystery" ? "Mystery block" : "Brick block"}
-            >
-              {b.type === "mystery" ? (isUsed ? "·" : "?") : ""}
-            </button>
-          );
-        })}
-
-        {/* STAGE 0: CENTERED HERO WITH FEST LOGO & START GAME */}
-        <section
-          className="absolute top-1/2 -translate-y-1/2 w-[calc(100vw-3rem)] max-w-3xl text-center z-20"
-          style={{ left: "max(24px, calc(50vw - 384px))" }}
-        >
-          <div className="relative w-56 sm:w-72 h-20 sm:h-28 mx-auto mb-4 drop-shadow-[0_6px_0_rgba(0,0,0,0.45)]">
-            <Image
-              src="/assets/logo.png"
-              alt="D³ FEST '26"
-              fill
-              priority
-              className="object-contain"
-            />
-          </div>
-
-          <h1 className="font-mario text-2xl sm:text-5xl text-[#ffe600] drop-shadow-[4px_4px_0_#000] mb-3">
-            {FEST_CONFIG.motto}
-          </h1>
-
-          <p className="font-pixel text-xs sm:text-base text-white drop-shadow-[3px_3px_0_#000] mb-2">
-            {FEST_CONFIG.tagline} • {FEST_CONFIG.organization}
-          </p>
-
-          <p className="font-vt323 text-2xl sm:text-3xl text-[#fef08a] drop-shadow-[2px_2px_0_#000] mb-6">
-            DATES: TBA • {FEST_CONFIG.stats.days.toUpperCase()} NON-STOP
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => jumpToStage(1)}
-              className="px-7 py-3.5 bg-[#39ff14] hover:bg-[#4ade80] text-black font-pixel text-xs sm:text-sm font-bold border-4 border-white shadow-[6px_6px_0_#000] cursor-pointer active:translate-y-0.5"
-            >
-              START GAME →
-            </button>
-            <Link
-              href="/events"
-              onClick={() => playSfx("blip")}
-              className="px-5 py-3.5 bg-[#fbbf24] hover:bg-[#fde047] text-black font-pixel text-xs sm:text-sm font-bold border-4 border-white shadow-[6px_6px_0_#000]"
-            >
-              EXPLORE FEST
-            </Link>
-          </div>
-        </section>
-
-        {/* STAGE 1: 2025 STATS & HIGHLIGHTS */}
-        <section
-          className="absolute top-1/2 -translate-y-1/2 w-[calc(100vw-3rem)] max-w-3xl text-center z-20"
-          style={{ left: `${STAGE_SPACING * 1 + 220}px` }}
-        >
-          <p className="font-pixel text-xs sm:text-sm text-[#ffe600] drop-shadow-[3px_3px_0_#000] mb-3">
-            WORLD 01 // 2025 BENCHMARK HIGHLIGHTS
-          </p>
-          <h2 className="font-mario text-2xl sm:text-4xl text-white drop-shadow-[4px_4px_0_#000] mb-6">
-            EAST INDIA&apos;S BIGGEST TECHFEST
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
-            {[
-              { val: FEST_CONFIG.stats.participants, lbl: "PARTICIPANTS" },
-              { val: "1.9L+", lbl: "PRIZE POOL" },
-              { val: "20+", lbl: "EVENTS" },
-              { val: FEST_CONFIG.stats.colleges, lbl: "COLLEGES" },
-              { val: FEST_CONFIG.stats.states, lbl: "STATES" },
-              { val: FEST_CONFIG.stats.unstopImpressions, lbl: "UNSTOP VIEWS" },
-            ].map((s, idx) => (
-              <div key={idx} className="text-center">
-                <p className="font-pixel text-xl sm:text-3xl text-[#ffe600] drop-shadow-[4px_4px_0_#000]">
-                  {s.val}
-                </p>
-                <p className="font-vt323 text-2xl text-white drop-shadow-[2px_2px_0_#000]">
-                  {s.lbl}
-                </p>
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-4">
+                <Link
+                  href="/events"
+                  onClick={() => playSfx("blip")}
+                  className="px-6 py-2 rounded-full bg-[#ef4444] hover:bg-[#dc2626] text-white font-pixel text-[10px] sm:text-xs font-bold border-4 border-black shadow-[0_5px_0_#000]"
+                >
+                  EXPLORE EVENTS
+                </Link>
+                <Link
+                  href="/schedule"
+                  onClick={() => playSfx("blip")}
+                  className="px-6 py-2 rounded-full bg-[#4ade80] hover:bg-[#22c55e] text-black font-pixel text-[10px] sm:text-xs font-bold border-4 border-black shadow-[0_5px_0_#000]"
+                >
+                  FEST SCHEDULE
+                </Link>
               </div>
-            ))}
+
+              <button
+                type="button"
+                onClick={startGameDirect}
+                className="px-10 py-2.5 rounded-full bg-[#facc15] hover:bg-[#fde047] text-black font-pixel text-xs sm:text-base font-bold border-4 border-black shadow-[0_6px_0_#000] cursor-pointer active:translate-y-0.5"
+              >
+                Start Game
+              </button>
+            </div>
           </div>
         </section>
+      )}
 
-        {/* STAGE 2: FEATURED ANNOUNCEMENTS */}
-        <section
-          className="absolute top-1/2 -translate-y-1/2 w-[calc(100vw-3rem)] max-w-3xl text-center z-20"
-          style={{ left: `${STAGE_SPACING * 2 + 220}px` }}
-        >
-          <p className="font-pixel text-xs sm:text-sm text-[#ffe600] drop-shadow-[3px_3px_0_#000] mb-3">
-            FEATURED ARENAS &amp; ANNOUNCEMENTS
-          </p>
-          <h2 className="font-mario text-2xl sm:text-4xl text-white drop-shadow-[4px_4px_0_#000] mb-5">
-            CRAFT N CODE &apos;26 • CODE KOMBAT • BOT BOWL
-          </h2>
-          <p className="font-vt323 text-2xl sm:text-3xl text-white drop-shadow-[2px_2px_0_#000] mb-6 max-w-2xl mx-auto">
-            24-Hour National Hackathon across 6 regional qualifiers, 1v1 algorithmic duels, FPV drone racing, cybersecurity CTFs &amp; hands-on robotics labs.
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <Link
-              href="/events"
-              className="px-5 py-3 bg-[#ffe600] text-black font-pixel text-xs font-bold border-4 border-white shadow-[5px_5px_0_#000]"
-            >
-              VIEW ALL 17 EVENTS
-            </Link>
-            <a
-              href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-3 bg-white text-black font-pixel text-xs font-bold border-4 border-black shadow-[5px_5px_0_#000]"
-            >
-              <span>RULEBOOK PDF</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        </section>
-
-        {/* STAGE 3: ATTRACTIONS & ACCOMMODATION */}
-        <section
-          className="absolute top-1/2 -translate-y-1/2 w-[calc(100vw-3rem)] max-w-3xl text-center z-20"
-          style={{ left: `${STAGE_SPACING * 3 + 220}px` }}
-        >
-          <p className="font-pixel text-xs sm:text-sm text-[#39ff14] drop-shadow-[3px_3px_0_#000] mb-3">
-            4 DAYS OF ARCADE ENGINEERING
-          </p>
-          <h2 className="font-mario text-2xl sm:text-4xl text-white drop-shadow-[4px_4px_0_#000] mb-5">
-            HACKATHONS • ROBOTICS • WORKSHOPS • MERCH
-          </h2>
-          <p className="font-vt323 text-2xl sm:text-3xl text-[#fef08a] drop-shadow-[2px_2px_0_#000] mb-6">
-            Complimentary on-campus hostel accommodation for shortlisted Craft N Code &apos;26 teams • Gigabit Wi-Fi • 24×7 Food Court.
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <Link
-              href="/merch"
-              className="px-5 py-3 bg-[#ff7bf5] text-black font-pixel text-xs font-bold border-4 border-white shadow-[5px_5px_0_#000]"
-            >
-              VISIT ITEM SHOP
-            </Link>
-            <Link
-              href="/sponsors"
-              className="px-5 py-3 bg-[#00f0ff] text-black font-pixel text-xs font-bold border-4 border-white shadow-[5px_5px_0_#000]"
-            >
-              SPONSORS SECTOR
-            </Link>
-          </div>
-        </section>
-
-        {/* STAGE 4: CASTLE — ABOUT D³ */}
-        <section
-          className="absolute top-1/2 -translate-y-1/2 w-[calc(100vw-3rem)] max-w-3xl text-center z-20"
-          style={{ left: `${STAGE_SPACING * 4 + 220}px` }}
-        >
-          <p className="font-pixel text-xs sm:text-sm text-[#ffe600] drop-shadow-[3px_3px_0_#000] mb-3">
-            🏰 CASTLE GATE // IIIT BHUBANESWAR
-          </p>
-          <h2 className="font-mario text-2xl sm:text-4xl text-white drop-shadow-[4px_4px_0_#000] mb-5">
-            POWERED BY TECHSOC &amp; ARS
-          </h2>
-          <p className="font-vt323 text-2xl sm:text-3xl text-white drop-shadow-[2px_2px_0_#000] mb-6">
-            Curated by the Technical Society and Automation &amp; Robotics Society of IIIT Bhubaneswar. Keep running right and jump into the green warp pipe!
-          </p>
-          <Link
-            href="/about"
-            className="inline-block px-6 py-3 bg-[#f97316] text-black font-pixel text-xs font-bold border-4 border-white shadow-[5px_5px_0_#000]"
-          >
-            READ OUR STORY
-          </Link>
-        </section>
-
-        {/* STAGE 5: GREEN WARP PIPE — JUMP INTO PIPE TO ENTER EVENTS */}
+      {/* WORLD-SPACE SKY-WRITTEN STAGES (Move 1:1 with the map in open sky) */}
+      <div className="pointer-events-none absolute inset-x-0 top-14 sm:top-16 bottom-0 z-20 overflow-hidden">
         <div
-          className="absolute bottom-24 z-25 flex flex-col items-center"
-          style={{ left: `${PIPE_X}px` }}
+          ref={worldLayerRef}
+          className="relative w-full h-full will-change-transform"
         >
-          <span className="mb-3 px-3 py-1.5 bg-[#ffe600] text-black font-pixel text-[10px] font-bold border-2 border-black shadow-[4px_4px_0_#000] animate-bounce">
-            JUMP INTO PIPE → EVENTS
-          </span>
-          <div className="w-36 h-12 bg-[#22c55e] border-4 border-[#052e16]" />
-          <div className="w-32 h-32 bg-[#16a34a] border-x-4 border-[#052e16] flex items-center justify-center">
-            <span className="font-pixel text-[9px] text-white text-center leading-relaxed">
-              WORLD 02
-              <br />
-              EVENTS
-            </span>
-          </div>
+          {/* STAGE 1: 2025 BENCHMARK HIGHLIGHTS (Open sky at worldX = 620, below clouds) */}
+          <section
+            style={{ left: `${(620 / LOGICAL_WIDTH) * 100}%` }}
+            className="absolute top-[28%] sm:top-[32%] -translate-x-1/2 w-[68vw] max-w-xl px-2 text-center pointer-events-none"
+          >
+            <div className="pointer-events-auto">
+              <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                2025 BENCHMARK HIGHLIGHTS
+              </p>
+              <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
+                EAST INDIA&apos;S BIGGEST TECHFEST
+              </h2>
+              <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-10">
+                {[
+                  { val: FEST_CONFIG.stats.participants, lbl: "PARTICIPANTS" },
+                  { val: "1.9L+", lbl: "PRIZE POOL" },
+                  { val: "17+", lbl: "ARENAS" },
+                ].map((s) => (
+                  <div key={s.lbl} className="px-1.5">
+                    <p className="font-pixel text-[clamp(0.85rem,2vw,1.4rem)] text-[#ffe600] [-webkit-text-stroke:0.75px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.9)]">
+                      {s.val}
+                    </p>
+                    <p className="font-vt323 text-[clamp(0.95rem,1.8vw,1.25rem)] text-white tracking-wider [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] leading-none mt-0.5">
+                      {s.lbl}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* STAGE 2: FEATURED ARENAS (Open sky at worldX = 930, below clouds) */}
+          <section
+            style={{ left: `${(930 / LOGICAL_WIDTH) * 100}%` }}
+            className="absolute top-[28%] sm:top-[32%] -translate-x-1/2 w-[68vw] max-w-xl px-2 text-center pointer-events-none"
+          >
+            <div className="pointer-events-auto">
+              <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                FEATURED ARENAS
+              </p>
+              <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
+                CRAFT N CODE &apos;26 • CODE KOMBAT • BOT BOWL
+              </h2>
+              <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+                <Link
+                  href="/events"
+                  className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                >
+                  VIEW ALL 17 EVENTS →
+                </Link>
+                <a
+                  href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-zinc-100 text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                >
+                  BROCHURE <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </section>
+
+          {/* STAGE 3: 4 DAYS OF ARCADE ENGINEERING (Open sky at worldX = 1245, between col 73 and col 83 blocks) */}
+          <section
+            style={{ left: `${(1245 / LOGICAL_WIDTH) * 100}%` }}
+            className="absolute top-[26%] sm:top-[30%] -translate-x-1/2 w-[68vw] max-w-lg px-2 text-center pointer-events-none"
+          >
+            <div className="pointer-events-auto">
+              <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                4 DAYS OF ARCADE ENGINEERING
+              </p>
+              <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
+                HACKATHONS • ROBOTICS • MERCH • SPONSORS
+              </h2>
+              <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+                <Link
+                  href="/merch"
+                  className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#ff7bf5] hover:bg-[#f472b6] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                >
+                  ITEM SHOP
+                </Link>
+                <Link
+                  href="/sponsors"
+                  className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#00f0ff] hover:bg-[#22d3ee] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                >
+                  SPONSORS
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* STAGE 4: CASTLE APPROACH / COURSE CLEAR (Open sky at worldX = 1660, below clouds) */}
+          <section
+            style={{ left: `${(1660 / LOGICAL_WIDTH) * 100}%` }}
+            className="absolute top-[26%] sm:top-[30%] -translate-x-1/2 w-[68vw] max-w-xl px-2 text-center pointer-events-none"
+          >
+            <div className="pointer-events-auto">
+              {cameraPct >= 98 || courseCleared ? (
+                <>
+                  <p className="font-pixel text-[clamp(0.55rem,1.3vw,0.75rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.9)] mb-1 animate-pulse">
+                    ★ COURSE CLEAR! ★
+                  </p>
+                  <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
+                    READY FOR EVENTS?
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx("powerup");
+                      router.push("/events");
+                    }}
+                    className="px-6 sm:px-7 py-2 sm:py-2.5 rounded-full bg-[#39ff14] hover:bg-[#4ade80] text-black font-pixel text-[10px] sm:text-xs font-bold border-2 border-black shadow-[0_4px_0_#000] cursor-pointer transition-transform active:translate-y-0.5"
+                  >
+                    GO TO EVENTS →
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                    APPROACHING CASTLE {"//"} KEEP SCROLLING TO THE END!
+                  </p>
+                  <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)]">
+                    POWERED BY TECHSOC &amp; TARS, IIIT-BH
+                  </h2>
+                </>
+              )}
+            </div>
+          </section>
         </div>
-
-        {/* COLLECTIBLE COINS */}
-        {HOME_COINS.map((c) => (
-          <div
-            key={c.id}
-            className="absolute z-30"
-            style={{
-              left: `${c.x}px`,
-              bottom: `${96 + c.yOffset}px`,
-            }}
-          >
-            <CoinCollectible
-              coinId={c.id}
-              amount={4}
-              label={`Home coin ${c.id}`}
-              size={32}
-            />
-          </div>
-        ))}
-
-        {/* Ground Tiles */}
-        <div
-          className="absolute bottom-0 left-0 h-24 bg-[#b45309] border-t-8 border-[#22c55e] z-20"
-          style={{
-            width: `${WORLD_WIDTH}px`,
-            backgroundImage:
-              "repeating-linear-gradient(90deg, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 2px, transparent 2px, transparent 48px), repeating-linear-gradient(0deg, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 2px, transparent 2px, transparent 24px)",
-          }}
-        />
-      </div>
-
-      {/* Selected Player Avatar */}
-      <div
-        className={`absolute bottom-24 z-30 pointer-events-none will-change-transform transition-opacity duration-300 ${
-          enteringPipe ? "opacity-0 translate-y-12" : "opacity-100"
-        }`}
-        style={{
-          left: "min(14vw, 150px)",
-          transform: enteringPipe
-            ? "translate3d(0, 48px, 0)"
-            : `translate3d(0, ${-jumpY}px, 0)`,
-        }}
-      >
-        <PixelAvatar
-          avatarId={state.selectedAvatar}
-          state={avatarState}
-          size={72}
-          facing={facing}
-          reducedMotion={state.reducedMotion}
-        />
       </div>
 
       {/* Bottom Controls */}
@@ -611,18 +1537,19 @@ export function MarioWorld() {
         <div className="flex items-center gap-1.5 pointer-events-auto">
           <button
             type="button"
-            onClick={() => moveWorldBy(-450)}
+            onClick={() => driveScrollBy(-360)}
             className="p-2.5 bg-black/80 hover:bg-black text-white border-2 border-white/40 cursor-pointer"
             aria-label="Run Left"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div className="px-3 py-2 bg-black/80 border-2 border-white/30 font-pixel text-[9px] text-white">
-            {progressPct}%
+          <div className="px-2.5 sm:px-3 py-2 bg-black/80 border-2 border-white/30 font-pixel text-[8px] sm:text-[9px] text-white whitespace-nowrap">
+            <span className="sm:hidden">SCROLL • {cameraPct}%</span>
+            <span className="hidden sm:inline">SCROLL OR ARROWS • {cameraPct}%</span>
           </div>
           <button
             type="button"
-            onClick={() => moveWorldBy(450)}
+            onClick={() => driveScrollBy(360)}
             className="p-2.5 bg-black/80 hover:bg-black text-white border-2 border-white/40 cursor-pointer"
             aria-label="Run Right"
           >
@@ -632,12 +1559,13 @@ export function MarioWorld() {
 
         <button
           type="button"
-          onClick={triggerJump}
-          className="pointer-events-auto px-5 py-2.5 bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[10px] font-bold border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-0.5 cursor-pointer flex items-center gap-1.5"
+          onClick={triggerManualJump}
+          className="pointer-events-auto px-3.5 sm:px-5 py-2.5 bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-0.5 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
           aria-label="Jump"
         >
           <ArrowUp className="w-3.5 h-3.5" />
-          <span>JUMP (SPACE)</span>
+          <span className="sm:hidden">JUMP</span>
+          <span className="hidden sm:inline">JUMP (SPACE)</span>
         </button>
       </div>
     </div>

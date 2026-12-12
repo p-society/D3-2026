@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PAC-MAN D3 - 1980 Arcade Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --arcade-blue: #2121ff;
+      --arcade-yellow: #ffff00;
+      --arcade-red: #ff0000;
+      --arcade-pink: #ffb8ff;
+      --arcade-cyan: #00ffff;
+      --arcade-orange: #ffb852;
+      --arcade-pellet: #ffb897;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      background-color: #050508;
+      color: #ffffff;
+      font-family: 'Press Start 2P', monospace;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    /* Subtle CRT scanline & bezel glow effect */
+    .crt-container {
+      position: relative;
+      box-shadow: 0 0 35px rgba(33, 33, 255, 0.25), inset 0 0 15px rgba(0, 0, 0, 0.9);
+      border: 3px solid #1a1a40;
+      border-radius: 12px;
+      background: #000000;
+      overflow: hidden;
+    }
+
+    .crt-scanlines::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      right: 0;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%, 
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      z-index: 10;
+      background-size: 100% 3px;
+      pointer-events: none;
+    }
+
+    /* Strictly 1:1 square aspect ratio wrapper */
+    .game-square-wrapper {
+      width: min(90vw, 62vh, 540px);
+      height: min(90vw, 62vh, 540px);
+      aspect-ratio: 1 / 1;
+      position: relative;
+      background-color: #000;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .arcade-btn {
+      background: linear-gradient(180deg, #25256b 0%, #12123b 100%);
+      border: 2px solid #4848ff;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      box-shadow: 0 3px 0 #0a0a24;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.15s;
+      cursor: pointer;
+    }
+
+    .arcade-btn:hover {
+      border-color: #ffff00;
+      color: #ffff00;
+    }
+
+    .arcade-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0a0a24;
+    }
+
+    .dpad-btn {
+      background: radial-gradient(circle at 35% 35%, #33334d, #161624);
+      border: 2px solid #4a4a75;
+      border-radius: 12px;
+      box-shadow: 0 4px 0 #0b0b14;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e0e0ff;
+      font-size: 16px;
+      transition: all 0.06s;
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0b0b14;
+      border-color: #ffff00;
+      color: #ffff00;
+      background: #282846;
+    }
+
+    @keyframes blinkText {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .blink-1up {
+      animation: blinkText 0.6s infinite;
+    }
+  </style>
+</head>
+<body class="p-2 sm:p-4">
+
+  <!-- Main Arcade Cabinet Container -->
+  <div class="w-full max-w-[560px] flex flex-col items-center gap-2 sm:gap-3">
+    
+    <!-- Top Arcade Header / Scoreboard -->
+    <header class="w-full flex items-center justify-between px-2 text-xs sm:text-sm tracking-wider">
+      <div class="flex flex-col items-start">
+        <span class="text-white blink-1up mb-1">1UP</span>
+        <span id="scoreDisplay" class="text-white">00</span>
+      </div>
+      
+      <div class="flex flex-col items-center">
+        <span class="text-[#ff0000] mb-1">HIGH SCORE</span>
+        <span id="highScoreDisplay" class="text-white">10000</span>
+      </div>
+
+      <div class="flex flex-col items-end">
+        <span class="text-[#00ffff] mb-1">BIG DOTS</span>
+        <span id="bigDotsDisplay" class="text-[#ffb897]">8/8</span>
+      </div>
+    </header>
+
+    <!-- 1:1 Square Game Screen -->
+    <div class="crt-container crt-scanlines">
+      <div id="canvasWrapper" class="game-square-wrapper">
+        <canvas id="gameCanvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom Status Bar: Lives, Level Cherry, and Utility Controls -->
+    <div class="w-full flex items-center justify-between px-2 py-1">
+      <!-- Lives & Fruit -->
+      <div class="flex items-center gap-4">
+        <div id="livesContainer" class="flex items-center gap-1.5 h-6" title="Remaining Lives">
+          <!-- Rendered dynamically via JS -->
+        </div>
+        <div id="levelFruitContainer" class="flex items-center gap-1.5 h-6" title="Stage Fruit">
+          <!-- Cherry SVG -->
+          <svg width="20" height="20" viewBox="0 0 24 24">
+            <path d="M12 4 C14 7, 17 11, 18 15" stroke="#00ff00" stroke-width="2" fill="none"/>
+            <path d="M12 4 C9 8, 7 12, 7 16" stroke="#00ff00" stroke-width="2" fill="none"/>
+            <path d="M11 3 L15 2 L14 5 Z" fill="#00ff00"/>
+            <circle cx="7" cy="17" r="4.5" fill="#ff0000"/>
+            <circle cx="5.5" cy="15.5" r="1.2" fill="#ffffff"/>
+            <circle cx="17.5" cy="16.5" r="4.5" fill="#ff0000"/>
+            <circle cx="16" cy="15" r="1.2" fill="#ffffff"/>
+          </svg>
+          <span id="levelDisplay" class="text-[10px] text-[#ffb852]">LVL 1</span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="muteBtn" class="arcade-btn" aria-label="Toggle Sound">SFX:ON</button>
+        <button id="pauseBtn" class="arcade-btn" aria-label="Pause Game">PAUSE</button>
+        <button id="restartBtn" class="arcade-btn" aria-label="Restart Game">RESET</button>
+      </div>
+    </div>
+
+    <!-- Touch / Mobile D-Pad & Controls Hint -->
+    <div class="w-full flex flex-col items-center mt-1">
+      <!-- Compact Arcade D-Pad for Touch & Click -->
+      <div class="grid grid-cols-3 gap-1.5 w-36 h-36 sm:w-32 sm:h-32 md:hidden" aria-label="Directional Pad">
+        <div></div>
+        <button class="dpad-btn" data-dir="UP" aria-label="Move Up">▲</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="LEFT" aria-label="Move Left">◀</button>
+        <div class="flex items-center justify-center">
+          <div class="w-3 h-3 rounded-full bg-[#2a2a4a]"></div>
+        </div>
+        <button class="dpad-btn" data-dir="RIGHT" aria-label="Move Right">▶</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="DOWN" aria-label="Move Down">▼</button>
+        <div></div>
+      </div>
+
+      <p class="text-[9px] text-gray-400 text-center mt-2 leading-relaxed">
+        ARROWS / WASD / SWIPE • P: PAUSE • M: MUTE
+      </p>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * RETRO 1980 PAC-MAN ARCADE - D3 EDITION
+     * Strictly 1:1 Square Grid (21x21)
+     * Features "D3" carved as solid central wall structures with double-line neon blue arcade walls
+     * and exact 8 blinking power pellets ("bigdots").
+     */
+
+    // =========================================================================
+    // 1. WEB AUDIO API RETRO SYNTHESIZER (1980 Namco-inspired sound effects)
+    // =========================================================================
+    class ArcadeAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.wakaToggle = false;
+        this.sirenOsc = null;
+        this.sirenGain = null;
+        this.sirenInterval = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopSiren();
+        }
+        return this.muted;
+      }
+
+      playTone(freqStart, freqEnd, duration, type = 'triangle', volume = 0.12, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+        }
+
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playWaka() {
+        if (this.muted) return;
+        this.wakaToggle = !this.wakaToggle;
+        if (this.wakaToggle) {
+          this.playTone(260, 480, 0.075, 'triangle', 0.12);
+        } else {
+          this.playTone(480, 260, 0.075, 'triangle', 0.12);
+        }
+      }
+
+      playPowerPellet() {
+        if (this.muted) return;
+        this.playTone(320, 640, 0.12, 'square', 0.09, 0);
+        this.playTone(440, 880, 0.14, 'square', 0.09, 0.08);
+      }
+
+      playEatGhost() {
+        if (this.muted) return;
+        this.playTone(200, 900, 0.28, 'sawtooth', 0.14, 0);
+        this.playTone(450, 1200, 0.22, 'square', 0.1, 0.12);
+      }
+
+      playExtraLife() {
+        if (this.muted) return;
+        const notes = [523, 659, 784, 1046, 784, 1046];
+        notes.forEach((n, i) => {
+          this.playTone(n, n, 0.09, 'square', 0.1, i * 0.1);
+        });
+      }
+
+      playStartJingle() {
+        if (this.muted) return;
+        // Classic iconic Pac-Man opening melody approximation
+        const melody = [
+          { f: 493.88, d: 0.11, t: 0.00 }, // B4
+          { f: 987.77, d: 0.11, t: 0.13 }, // B5
+          { f: 739.99, d: 0.11, t: 0.26 }, // F#5
+          { f: 622.25, d: 0.11, t: 0.39 }, // D#5
+          { f: 987.77, d: 0.07, t: 0.52 }, // B5
+          { f: 739.99, d: 0.16, t: 0.60 }, // F#5
+          { f: 622.25, d: 0.22, t: 0.78 }, // D#5
+
+          { f: 523.25, d: 0.11, t: 1.04 }, // C5
+          { f: 1046.50, d: 0.11, t: 1.17 }, // C6
+          { f: 783.99, d: 0.11, t: 1.30 }, // G5
+          { f: 659.25, d: 0.11, t: 1.43 }, // E5
+          { f: 1046.50, d: 0.07, t: 1.56 }, // C6
+          { f: 783.99, d: 0.16, t: 1.64 }, // G5
+          { f: 659.25, d: 0.22, t: 1.82 }, // E5
+
+          { f: 493.88, d: 0.11, t: 2.08 }, // B4
+          { f: 987.77, d: 0.11, t: 2.21 }, // B5
+          { f: 739.99, d: 0.11, t: 2.34 }, // F#5
+          { f: 622.25, d: 0.11, t: 2.47 }, // D#5
+          { f: 622.25, d: 0.07, t: 2.60 }, // D#5
+          { f: 659.25, d: 0.07, t: 2.68 }, // E5
+          { f: 698.46, d: 0.12, t: 2.76 }, // F5
+          { f: 698.46, d: 0.07, t: 2.92 }, // F5
+          { f: 739.99, d: 0.07, t: 3.00 }, // F#5
+          { f: 783.99, d: 0.12, t: 3.08 }, // G5
+          { f: 783.99, d: 0.07, t: 3.24 }, // G5
+          { f: 830.61, d: 0.07, t: 3.32 }, // G#5
+          { f: 880.00, d: 0.14, t: 3.40 }, // A5
+          { f: 987.77, d: 0.24, t: 3.56 }  // B5
+        ];
+
+        melody.forEach(note => {
+          this.playTone(note.f, note.f, note.d, 'square', 0.09, note.t);
+        });
+      }
+
+      playDeath() {
+        if (this.muted) return;
+        const freqs = [580, 540, 500, 460, 420, 380, 340, 300, 260, 220, 160, 110];
+        freqs.forEach((f, idx) => {
+          this.playTone(f, f * 0.78, 0.08, 'sawtooth', 0.11, idx * 0.085);
+        });
+      }
+
+      startSiren(isFrightened = false) {
+        if (this.muted) return;
+        this.stopSiren();
+        let step = 0;
+        this.sirenInterval = setInterval(() => {
+          if (this.muted) {
+            this.stopSiren();
+            return;
+          }
+          step = (step + 1) % 2;
+          if (isFrightened) {
+            this.playTone(step === 0 ? 520 : 680, step === 0 ? 680 : 520, 0.14, 'triangle', 0.055);
+          } else {
+            this.playTone(step === 0 ? 135 : 175, step === 0 ? 175 : 135, 0.22, 'sine', 0.06);
+          }
+        }, isFrightened ? 160 : 250);
+      }
+
+      stopSiren() {
+        if (this.sirenInterval) {
+          clearInterval(this.sirenInterval);
+          this.sirenInterval = null;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 2. MAZE DEFINITION (21 x 21 Strictly 1:1 Square Grid)
+    // =========================================================================
+    // Legend:
+    // '#' = Outer / Decorative Wall
+    // 'D' = Solid "D3" Hole Wall (Highlighted with crisp classic double-wall)
+    // '3' = Solid "3" Hole Wall (Highlighted with crisp classic double-wall)
+    // 'F','E','S','T' = Bottom "FEST" Wall Letters (Highlighted with double-wall)
+    // '.' = Walkable Pellet Tile (8 of these become 'O' big dots across all regions)
+    // 'O' = Big Blinking Power Pellet (EXACTLY 8 IN THE ENTIRE MAP!)
+    // ' ' = Empty Walkable Corridor / Hollow Interior
+    // '=' = Ghost House Gate
+    // 'G' = Ghost House Interior
+    // 'X' = Horizontal Warp Tunnel Portal
+    // 'P' = Pac-Man Spawn Tile
+
+    const RAW_MAP = [
+      "#####################",
+      "#...................#",
+      "#.##..DDDD...333.##.#",
+      "#.##..D   D....3.##.#",
+      "#.....D   D....3....#",
+      "#.##..D   D..333.##.#",
+      "#.##..D   D....3.##.#",
+      "#.....D   D....3....#",
+      "#.#...DDDD...333..#.#",
+      "#.#...............#.#",
+      "#...##..##=##..##...#",
+      "X.......#GGG#.......X",
+      "#.##.##.#####.##.##.#",
+      "#.........P.........#",
+      "#..FFF.EEE.SSS.TTT..#",
+      "#..F...E...S....T...#",
+      "#..FFF.EEE.SSS..T...#",
+      "#..F...E.....S..T...#",
+      "#..F...EEE.SSS..T...#",
+      "#...................#",
+      "#####################"
+    ];
+
+    // Verify grid size is strictly 21x21 (1:1 aspect ratio)
+    const GRID_SIZE = 21;
+    const TUNNEL_ROW = 11;
+
+    const DIRS = {
+      NONE: { x: 0, y: 0, name: 'NONE' },
+      UP: { x: 0, y: -1, name: 'UP' },
+      DOWN: { x: 0, y: 1, name: 'DOWN' },
+      LEFT: { x: -1, y: 0, name: 'LEFT' },
+      RIGHT: { x: 1, y: 0, name: 'RIGHT' }
+    };
+
+    // =========================================================================
+    // 3. MAIN GAME ENGINE
+    // =========================================================================
+    class PacManD3Game {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.audio = new ArcadeAudio();
+
+        this.grid = [];
+        this.tileSize = 24;
+
+        // Game progression & scoring
+        this.score = 0;
+        this.highScore = parseInt(localStorage.getItem('pacman_d3_highscore') || '10000', 10);
+        this.lives = 3;
+        this.level = 1;
+        this.extraLifeAwarded = false;
+
+        this.totalPellets = 0;
+        this.pelletsRemaining = 0;
+        this.bigDotsRemaining = 0;
+
+        // Game state machine: 'READY', 'PLAYING', 'DYING', 'LEVEL_CLEAR', 'GAME_OVER'
+        this.state = 'READY';
+        this.stateTimer = 2.2;
+        this.paused = false;
+        this.lastTime = 0;
+        this.globalTime = 0;
+
+        // Ghost behavior wave timer (Scatter vs Chase)
+        this.modeSchedule = [
+          { mode: 'SCATTER', duration: 7 },
+          { mode: 'CHASE', duration: 20 },
+          { mode: 'SCATTER', duration: 7 },
+          { mode: 'CHASE', duration: 20 },
+          { mode: 'SCATTER', duration: 5 },
+          { mode: 'CHASE', duration: Infinity }
+        ];
+        this.modeIndex = 0;
+        this.modeTimer = this.modeSchedule[0].duration;
+        this.currentGhostMode = 'SCATTER';
+
+        // Frightened mode & Ghost combo
+        this.frightenedTimer = 0;
+        this.frightenedDuration = 8.5; // generous duration to keep gameplay easy
+        this.ghostCombo = 0;
+        this.floatingScores = []; // { x, y, text, timer, color }
+
+        this.initMaze();
+        this.resetEntities();
+        this.bindEvents();
+        this.handleResize();
+        this.updateHUD();
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      isWallChar(ch) {
+        return ch === '#' || ch === 'D' || ch === '3' || ch === 'F' || ch === 'E' || ch === 'S' || ch === 'T';
+      }
+
+      isLetterWallChar(ch) {
+        return ch === 'D' || ch === '3' || ch === 'F' || ch === 'E' || ch === 'S' || ch === 'T';
+      }
+
+      initMaze() {
+        this.grid = [];
+        this.totalPellets = 0;
+        this.bigDotsRemaining = 0;
+        const pelletCandidates = [];
+
+        for (let r = 0; r < GRID_SIZE; r++) {
+          const row = [];
+          for (let c = 0; c < GRID_SIZE; c++) {
+            const ch = RAW_MAP[r][c];
+            row.push(ch);
+            if (ch === '.') {
+              this.totalPellets++;
+              pelletCandidates.push({ r, c });
+            }
+          }
+          this.grid.push(row);
+        }
+
+        // Partition map into 8 distinct zones so the 8 power dots are distributed everywhere
+        const zones = [
+          p => p.r <= 6 && p.c <= 6,                 // Top-Left
+          p => p.r <= 6 && p.c >= 7 && p.c <= 13,    // Top-Center
+          p => p.r <= 6 && p.c >= 14,                // Top-Right
+          p => p.r >= 7 && p.r <= 13 && p.c <= 7,    // Mid-Left
+          p => p.r >= 7 && p.r <= 13 && p.c >= 13,   // Mid-Right
+          p => p.r >= 14 && p.c <= 6,                // Bottom-Left
+          p => p.r >= 14 && p.c >= 7 && p.c <= 13,   // Bottom-Center
+          p => p.r >= 14 && p.c >= 14                // Bottom-Right
+        ];
+
+        const chosenBigDots = [];
+        for (const zoneFn of zones) {
+          const inZone = pelletCandidates.filter(
+            cand =>
+              zoneFn(cand) &&
+              chosenBigDots.every(chosen => Math.abs(chosen.r - cand.r) + Math.abs(chosen.c - cand.c) >= 4)
+          );
+          if (inZone.length > 0) {
+            const pick = inZone[Math.floor(Math.random() * inZone.length)];
+            chosenBigDots.push(pick);
+          }
+        }
+
+        // Fallback if any zone lacked a distant candidate
+        if (chosenBigDots.length < 8) {
+          const remaining = pelletCandidates.filter(
+            cand => !chosenBigDots.some(chosen => chosen.r === cand.r && chosen.c === cand.c)
+          );
+          for (let i = remaining.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+          }
+          for (const cand of remaining) {
+            if (chosenBigDots.length >= 8) break;
+            chosenBigDots.push(cand);
+          }
+        }
+
+        // Convert the 8 distributed tiles into blinking power pellets ('O')
+        for (const pos of chosenBigDots) {
+          this.grid[pos.r][pos.c] = 'O';
+          this.bigDotsRemaining++;
+        }
+
+        this.pelletsRemaining = this.totalPellets;
+      }
+
+      resetEntities() {
+        // Pac-Man starts cleanly at (10, 13) between the ghost house and FEST
+        this.pacman = {
+          x: 10.5,
+          y: 13.5,
+          dir: DIRS.LEFT,
+          nextDir: DIRS.LEFT,
+          speed: 5.8 + Math.min(this.level - 1, 5) * 0.22,
+          mouthOpen: 0.2,
+          mouthSpeed: 0.14,
+          moving: false,
+          deathProgress: 0
+        };
+
+        // Four active classic ghosts (balanced speed so they actively hunt while map stays easy)
+        const baseGhostSpeed = 5.0 + Math.min(this.level - 1, 5) * 0.22;
+        this.ghosts = [
+          {
+            id: 'blinky',
+            name: 'BLINKY',
+            color: '#ff0000',
+            x: 10.5,
+            y: 9.5,
+            dir: DIRS.LEFT,
+            speed: baseGhostSpeed,
+            scatterTarget: { x: 19, y: 1 },
+            state: 'NORMAL',
+            releaseTimer: 0,
+            lastTurnTile: ''
+          },
+          {
+            id: 'pinky',
+            name: 'PINKY',
+            color: '#ffb8ff',
+            x: 10.5,
+            y: 11.5,
+            dir: DIRS.UP,
+            speed: baseGhostSpeed * 0.97,
+            scatterTarget: { x: 1, y: 1 },
+            state: 'IN_HOUSE',
+            releaseTimer: 0.8,
+            lastTurnTile: ''
+          },
+          {
+            id: 'inky',
+            name: 'INKY',
+            color: '#00ffff',
+            x: 9.5,
+            y: 11.5,
+            dir: DIRS.UP,
+            speed: baseGhostSpeed * 0.95,
+            scatterTarget: { x: 19, y: 19 },
+            state: 'IN_HOUSE',
+            releaseTimer: 2.0,
+            lastTurnTile: ''
+          },
+          {
+            id: 'clyde',
+            name: 'CLYDE',
+            color: '#ffb852',
+            x: 11.5,
+            y: 11.5,
+            dir: DIRS.UP,
+            speed: baseGhostSpeed * 0.93,
+            scatterTarget: { x: 1, y: 19 },
+            state: 'IN_HOUSE',
+            releaseTimer: 3.2,
+            lastTurnTile: ''
+          }
+        ];
+
+        this.frightenedTimer = 0;
+        this.ghostCombo = 0;
+        this.modeIndex = 0;
+        this.modeTimer = this.modeSchedule[0].duration;
+        this.currentGhostMode = 'SCATTER';
+      }
+
+      bindEvents() {
+        window.addEventListener('keydown', (e) => {
+          const key = e.key.toLowerCase();
+          if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+            e.preventDefault();
+          }
+
+          this.audio.init();
+
+          if (key === 'arrowup' || key === 'w') this.setNextDirection(DIRS.UP);
+          else if (key === 'arrowdown' || key === 's') this.setNextDirection(DIRS.DOWN);
+          else if (key === 'arrowleft' || key === 'a') this.setNextDirection(DIRS.LEFT);
+          else if (key === 'arrowright' || key === 'd') this.setNextDirection(DIRS.RIGHT);
+          else if (key === 'p') this.togglePause();
+          else if (key === 'm') this.toggleMute();
+          else if (key === 'enter' || key === ' ') {
+            if (this.state === 'GAME_OVER') {
+              this.restartFullGame();
+            }
+          }
+        });
+
+        // D-Pad buttons
+        document.querySelectorAll('.dpad-btn').forEach(btn => {
+          const dirName = btn.getAttribute('data-dir');
+          const handleDir = (e) => {
+            e.preventDefault();
+            this.audio.init();
+            if (this.state === 'GAME_OVER') {
+              this.restartFullGame();
+              return;
+            }
+            if (DIRS[dirName]) {
+              this.setNextDirection(DIRS[dirName]);
+            }
+          };
+          btn.addEventListener('touchstart', handleDir, { passive: false });
+          btn.addEventListener('mousedown', handleDir);
+        });
+
+        // Touch swipe gestures on canvas
+        let touchStartX = 0;
+        let touchStartY = 0;
+        this.canvas.addEventListener('touchstart', (e) => {
+          this.audio.init();
+          if (this.state === 'GAME_OVER') {
+            this.restartFullGame();
+            return;
+          }
+          if (e.touches.length > 0) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchmove', (e) => {
+          if (e.touches.length > 0) {
+            const dx = e.touches[0].clientX - touchStartX;
+            const dy = e.touches[0].clientY - touchStartY;
+            if (Math.abs(dx) > 18 || Math.abs(dy) > 18) {
+              if (Math.abs(dx) > Math.abs(dy)) {
+                this.setNextDirection(dx > 0 ? DIRS.RIGHT : DIRS.LEFT);
+              } else {
+                this.setNextDirection(dy > 0 ? DIRS.DOWN : DIRS.UP);
+              }
+              touchStartX = e.touches[0].clientX;
+              touchStartY = e.touches[0].clientY;
+            }
+          }
+        }, { passive: true });
+
+        // Action buttons
+        document.getElementById('muteBtn').addEventListener('click', () => this.toggleMute());
+        document.getElementById('pauseBtn').addEventListener('click', () => this.togglePause());
+        document.getElementById('restartBtn').addEventListener('click', () => {
+          this.audio.init();
+          this.restartFullGame();
+        });
+
+        window.addEventListener('resize', () => this.handleResize());
+      }
+
+      setNextDirection(dir) {
+        this.pacman.nextDir = dir;
+      }
+
+      toggleMute() {
+        const isMuted = this.audio.toggleMute();
+        document.getElementById('muteBtn').textContent = isMuted ? 'SFX:OFF' : 'SFX:ON';
+        if (!isMuted && this.state === 'PLAYING' && !this.paused) {
+          this.audio.startSiren(this.frightenedTimer > 0);
+        }
+      }
+
+      togglePause() {
+        if (this.state !== 'PLAYING' && this.state !== 'READY') return;
+        this.paused = !this.paused;
+        document.getElementById('pauseBtn').textContent = this.paused ? 'RESUME' : 'PAUSE';
+        if (this.paused) {
+          this.audio.stopSiren();
+        } else if (this.state === 'PLAYING') {
+          this.audio.startSiren(this.frightenedTimer > 0);
+        }
+      }
+
+      restartFullGame() {
+        this.score = 0;
+        this.lives = 3;
+        this.level = 1;
+        this.extraLifeAwarded = false;
+        this.frightenedDuration = 8.5;
+        this.paused = false;
+        document.getElementById('pauseBtn').textContent = 'PAUSE';
+        this.floatingScores = [];
+        this.initMaze();
+        this.resetEntities();
+        this.state = 'READY';
+        this.stateTimer = 2.4;
+        this.audio.stopSiren();
+        this.audio.playStartJingle();
+        this.updateHUD();
+      }
+
+      handleResize() {
+        const wrapper = document.getElementById('canvasWrapper');
+        const rect = wrapper.getBoundingClientRect();
+        const size = Math.floor(rect.width);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        this.canvas.width = size * dpr;
+        this.canvas.height = size * dpr;
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.tileSize = size / GRID_SIZE;
+      }
+
+      addScore(points) {
+        this.score += points;
+        if (this.score > this.highScore) {
+          this.highScore = this.score;
+          localStorage.setItem('pacman_d3_highscore', String(this.highScore));
+        }
+        if (!this.extraLifeAwarded && this.score >= 10000) {
+          this.extraLifeAwarded = true;
+          this.lives++;
+          this.audio.playExtraLife();
+        }
+        this.updateHUD();
+      }
+
+      updateHUD() {
+        document.getElementById('scoreDisplay').textContent = this.score === 0 ? '00' : String(this.score);
+        document.getElementById('highScoreDisplay').textContent = String(this.highScore);
+        document.getElementById('bigDotsDisplay').textContent = `${this.bigDotsRemaining}/8`;
+        document.getElementById('levelDisplay').textContent = `LVL ${this.level}`;
+
+        const livesContainer = document.getElementById('livesContainer');
+        livesContainer.innerHTML = '';
+        for (let i = 0; i < Math.max(0, this.lives); i++) {
+          const lifeSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          lifeSvg.setAttribute('width', '18');
+          lifeSvg.setAttribute('height', '18');
+          lifeSvg.setAttribute('viewBox', '0 0 24 24');
+          lifeSvg.innerHTML = `<path d="M12 2 A10 10 0 1 0 20.5 17.2 L12 12 L20.5 6.8 A10 10 0 0 0 12 2 Z" fill="#ffff00"/>`;
+          livesContainer.appendChild(lifeSvg);
+        }
+      }
+
+      isWalkableForPacman(col, row) {
+        if (row === TUNNEL_ROW && (col < 0 || col >= GRID_SIZE)) return true;
+        if (col < 0 || col >= GRID_SIZE || row < 0 || row >= GRID_SIZE) return false;
+        const cell = this.grid[row][col];
+        return !this.isWallChar(cell) && cell !== '=' && cell !== 'G';
+      }
+
+      isWalkableForGhost(col, row, ghost) {
+        if (row === TUNNEL_ROW && (col < 0 || col >= GRID_SIZE)) return true;
+        if (col < 0 || col >= GRID_SIZE || row < 0 || row >= GRID_SIZE) return false;
+        const cell = this.grid[row][col];
+        if (this.isWallChar(cell)) return false;
+        if (cell === '=') {
+          return ghost.state === 'EXITING_HOUSE' || ghost.state === 'EATEN';
+        }
+        if (cell === 'G') {
+          return ghost.state === 'IN_HOUSE' || ghost.state === 'EXITING_HOUSE' || ghost.state === 'EATEN';
+        }
+        return true;
+      }
+
+      loop(timestamp) {
+        if (!this.lastTime) this.lastTime = timestamp;
+        const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
+        this.lastTime = timestamp;
+
+        if (!this.paused) {
+          this.globalTime += dt;
+          this.update(dt);
+        }
+
+        this.draw();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      update(dt) {
+        // Update floating score popups
+        for (let i = this.floatingScores.length - 1; i >= 0; i--) {
+          this.floatingScores[i].timer -= dt;
+          this.floatingScores[i].y -= dt * 0.6;
+          if (this.floatingScores[i].timer <= 0) {
+            this.floatingScores.splice(i, 1);
+          }
+        }
+
+        if (this.state === 'READY') {
+          this.stateTimer -= dt;
+          if (this.stateTimer <= 0) {
+            this.state = 'PLAYING';
+            this.audio.startSiren(false);
+          }
+          return;
+        }
+
+        if (this.state === 'DYING') {
+          this.pacman.deathProgress += dt * 0.85;
+          if (this.pacman.deathProgress >= 1) {
+            this.lives--;
+            this.updateHUD();
+            if (this.lives < 0) {
+              this.state = 'GAME_OVER';
+              this.audio.stopSiren();
+            } else {
+              this.resetEntities();
+              this.state = 'READY';
+              this.stateTimer = 1.6;
+            }
+          }
+          return;
+        }
+
+        if (this.state === 'LEVEL_CLEAR') {
+          this.stateTimer -= dt;
+          if (this.stateTimer <= 0) {
+            this.level++;
+            this.frightenedDuration = Math.max(4.0, 8.5 - (this.level - 1) * 0.6);
+            this.initMaze();
+            this.resetEntities();
+            this.state = 'READY';
+            this.stateTimer = 2.0;
+            this.updateHUD();
+          }
+          return;
+        }
+
+        if (this.state !== 'PLAYING') return;
+
+        // Update Scatter/Chase wave timer
+        if (this.frightenedTimer > 0) {
+          this.frightenedTimer -= dt;
+          if (this.frightenedTimer <= 0) {
+            this.frightenedTimer = 0;
+            this.ghostCombo = 0;
+            this.ghosts.forEach(g => {
+              if (g.state === 'FRIGHTENED') g.state = 'NORMAL';
+            });
+            this.audio.startSiren(false);
+          }
+        } else {
+          this.modeTimer -= dt;
+          if (this.modeTimer <= 0 && this.modeIndex < this.modeSchedule.length - 1) {
+            this.modeIndex++;
+            this.currentGhostMode = this.modeSchedule[this.modeIndex].mode;
+            this.modeTimer = this.modeSchedule[this.modeIndex].duration;
+            // Reverse direction on wave shift
+            this.ghosts.forEach(g => {
+              if (g.state === 'NORMAL') {
+                g.dir = { x: -g.dir.x, y: -g.dir.y, name: 'REV' };
+              }
+            });
+          }
+        }
+
+        this.updatePacman(dt);
+        this.ghosts.forEach(g => this.updateGhost(g, dt));
+        this.checkCollisions();
+      }
+
+      updatePacman(dt) {
+        const p = this.pacman;
+        const col = Math.floor(p.x);
+        const row = Math.floor(p.y);
+        const centerX = col + 0.5;
+        const centerY = row + 0.5;
+        const distToCenter = Math.hypot(p.x - centerX, p.y - centerY);
+
+        // Try queued turn when near tile center
+        if (p.nextDir !== DIRS.NONE && p.nextDir !== p.dir) {
+          const isReverse = (p.nextDir.x === -p.dir.x && p.nextDir.y === -p.dir.y);
+          if (isReverse) {
+            p.dir = p.nextDir;
+          } else if (distToCenter < 0.24 && this.isWalkableForPacman(col + p.nextDir.x, row + p.nextDir.y)) {
+            p.x = centerX;
+            p.y = centerY;
+            p.dir = p.nextDir;
+          }
+        }
+
+        // Move in current direction
+        if (p.dir !== DIRS.NONE) {
+          const nextX = p.x + p.dir.x * p.speed * dt;
+          const nextY = p.y + p.dir.y * p.speed * dt;
+          const aheadCol = Math.floor(nextX + p.dir.x * 0.45);
+          const aheadRow = Math.floor(nextY + p.dir.y * 0.45);
+
+          if (this.isWalkableForPacman(aheadCol, aheadRow)) {
+            p.x = nextX;
+            p.y = nextY;
+            p.moving = true;
+          } else {
+            p.x = centerX;
+            p.y = centerY;
+            p.moving = false;
+          }
+        }
+
+        // Horizontal wrap tunnel
+        if (p.x < 0) p.x += GRID_SIZE;
+        else if (p.x >= GRID_SIZE) p.x -= GRID_SIZE;
+
+        // Mouth animation
+        if (p.moving) {
+          p.mouthOpen += p.mouthSpeed;
+          if (p.mouthOpen > 0.34 || p.mouthOpen < 0.02) {
+            p.mouthSpeed = -p.mouthSpeed;
+          }
+        } else {
+          p.mouthOpen = 0.14;
+        }
+
+        // Eat dots / power pellets
+        const curCol = Math.floor(p.x);
+        const curRow = Math.floor(p.y);
+        if (curCol >= 0 && curCol < GRID_SIZE && curRow >= 0 && curRow < GRID_SIZE) {
+          const cell = this.grid[curRow][curCol];
+          if (cell === '.' || cell === 'O') {
+            this.grid[curRow][curCol] = ' ';
+            this.pelletsRemaining--;
+
+            if (cell === 'O') {
+              this.bigDotsRemaining = Math.max(0, this.bigDotsRemaining - 1);
+              this.addScore(50);
+              this.audio.playPowerPellet();
+              this.frightenedTimer = this.frightenedDuration;
+              this.ghostCombo = 0;
+              this.ghosts.forEach(g => {
+                if (g.state === 'NORMAL') {
+                  g.state = 'FRIGHTENED';
+                  g.dir = { x: -g.dir.x, y: -g.dir.y, name: 'REV' };
+                }
+              });
+              this.audio.startSiren(true);
+            } else {
+              this.addScore(10);
+              this.audio.playWaka();
+            }
+
+            if (this.pelletsRemaining <= 0) {
+              this.state = 'LEVEL_CLEAR';
+              this.stateTimer = 2.0;
+              this.audio.stopSiren();
+            }
+          }
+        }
+      }
+
+      getGhostTarget(ghost) {
+        if (ghost.state === 'EATEN') {
+          return { x: 10.5, y: 11.5 };
+        }
+        if (ghost.state === 'FRIGHTENED') {
+          return {
+            x: Math.floor(Math.random() * GRID_SIZE),
+            y: Math.floor(Math.random() * GRID_SIZE)
+          };
+        }
+        if (this.currentGhostMode === 'SCATTER') {
+          return ghost.scatterTarget;
+        }
+
+        const p = this.pacman;
+        if (ghost.id === 'blinky') {
+          return { x: p.x, y: p.y };
+        }
+        if (ghost.id === 'pinky') {
+          return { x: p.x + p.dir.x * 4, y: p.y + p.dir.y * 4 };
+        }
+        if (ghost.id === 'inky') {
+          return { x: p.x + p.dir.x * 2, y: p.y + p.dir.y * 2 };
+        }
+        // Clyde chases at distance, retreats to corner when close
+        const dist = Math.hypot(ghost.x - p.x, ghost.y - p.y);
+        return dist > 6 ? { x: p.x, y: p.y } : ghost.scatterTarget;
+      }
+
+      updateGhost(ghost, dt) {
+        if (ghost.state === 'IN_HOUSE') {
+          ghost.releaseTimer -= dt;
+          ghost.y = 11.5 + Math.sin(this.globalTime * 6) * 0.18;
+          if (ghost.releaseTimer <= 0) {
+            ghost.state = 'EXITING_HOUSE';
+            ghost.x = 10.5;
+          }
+          return;
+        }
+
+        if (ghost.state === 'EXITING_HOUSE') {
+          ghost.x = 10.5;
+          ghost.y -= ghost.speed * 0.85 * dt;
+          if (ghost.y <= 9.5) {
+            ghost.y = 9.5;
+            ghost.state = this.frightenedTimer > 0 ? 'FRIGHTENED' : 'NORMAL';
+            ghost.dir = Math.random() < 0.5 ? DIRS.LEFT : DIRS.RIGHT;
+            ghost.lastTurnTile = '10,9';
+          }
+          return;
+        }
+
+        const speedMult =
+          ghost.state === 'EATEN' ? 1.85 :
+          ghost.state === 'FRIGHTENED' ? 0.6 : 1.0;
+
+        // If eaten ghost reaches ghost house, revive
+        if (ghost.state === 'EATEN' && Math.hypot(ghost.x - 10.5, ghost.y - 11.5) < 0.48) {
+          ghost.x = 10.5;
+          ghost.y = 11.5;
+          ghost.state = 'EXITING_HOUSE';
+          ghost.lastTurnTile = '';
+          return;
+        }
+
+        ghost.x += ghost.dir.x * ghost.speed * speedMult * dt;
+        ghost.y += ghost.dir.y * ghost.speed * speedMult * dt;
+
+        // Horizontal wrap tunnel
+        if (ghost.x < 0) {
+          ghost.x += GRID_SIZE;
+          ghost.lastTurnTile = '';
+        } else if (ghost.x >= GRID_SIZE) {
+          ghost.x -= GRID_SIZE;
+          ghost.lastTurnTile = '';
+        }
+
+        const col = Math.floor(ghost.x);
+        const row = Math.floor(ghost.y);
+        const centerX = col + 0.5;
+        const centerY = row + 0.5;
+        const tileKey = `${col},${row}`;
+        const distToCenter = Math.hypot(ghost.x - centerX, ghost.y - centerY);
+
+        // Choose next direction reliably at tile center or if blocked ahead
+        const nextCol = Math.floor(ghost.x + ghost.dir.x * 0.48);
+        const nextRow = Math.floor(ghost.y + ghost.dir.y * 0.48);
+        const blocked = !this.isWalkableForGhost(nextCol, nextRow, ghost);
+
+        if ((distToCenter < 0.22 && ghost.lastTurnTile !== tileKey) || blocked) {
+          ghost.x = centerX;
+          ghost.y = centerY;
+          ghost.lastTurnTile = tileKey;
+
+          const possibleDirs = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT].filter(d => {
+            if (d.x === -ghost.dir.x && d.y === -ghost.dir.y) return false;
+            return this.isWalkableForGhost(col + d.x, row + d.y, ghost);
+          });
+
+          if (possibleDirs.length === 0) {
+            ghost.dir = { x: -ghost.dir.x, y: -ghost.dir.y, name: 'REV' };
+          } else if (possibleDirs.length === 1) {
+            ghost.dir = possibleDirs[0];
+          } else {
+            const target = this.getGhostTarget(ghost);
+            let bestDir = possibleDirs[0];
+            let bestDist = Infinity;
+            for (const d of possibleDirs) {
+              const dist = Math.hypot(col + d.x + 0.5 - target.x, row + d.y + 0.5 - target.y);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestDir = d;
+              }
+            }
+            ghost.dir = bestDir;
+          }
+        }
+      }
+
+      checkCollisions() {
+        const p = this.pacman;
+        for (const ghost of this.ghosts) {
+          if (ghost.state === 'IN_HOUSE' || ghost.state === 'EXITING_HOUSE' || ghost.state === 'EATEN') {
+            continue;
+          }
+          const dist = Math.hypot(p.x - ghost.x, p.y - ghost.y);
+          if (dist < 0.62) {
+            if (ghost.state === 'FRIGHTENED') {
+              ghost.state = 'EATEN';
+              this.ghostCombo++;
+              const bonus = 200 * Math.pow(2, this.ghostCombo - 1);
+              this.addScore(bonus);
+              this.audio.playEatGhost();
+              this.floatingScores.push({
+                x: ghost.x,
+                y: ghost.y,
+                text: String(bonus),
+                timer: 1.0,
+                color: '#00ffff'
+              });
+            } else {
+              this.state = 'DYING';
+              this.pacman.deathProgress = 0;
+              this.audio.stopSiren();
+              this.audio.playDeath();
+              return;
+            }
+          }
+        }
+      }
+
+      draw() {
+        const ctx = this.ctx;
+        const ts = this.tileSize;
+        const size = ts * GRID_SIZE;
+
+        // Pitch black arcade background
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, size, size);
+
+        const wallColor = this.state === 'LEVEL_CLEAR' && Math.floor(this.globalTime * 8) % 2 === 0
+          ? '#ffffff'
+          : '#2121ff';
+        const d3AccentColor = this.state === 'LEVEL_CLEAR' && Math.floor(this.globalTime * 8) % 2 === 0
+          ? '#ffff00'
+          : '#3b4bff';
+
+        // Draw Maze Walls, Pellets, Power Pellets, and Ghost House Gate
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            const cell = this.grid[r][c];
+
+            if (cell === '.') {
+              ctx.fillStyle = '#ffb897';
+              const dotR = Math.max(1.8, ts * 0.11);
+              ctx.beginPath();
+              ctx.arc((c + 0.5) * ts, (r + 0.5) * ts, dotR, 0, Math.PI * 2);
+              ctx.fill();
+              continue;
+            }
+
+            if (cell === 'O') {
+              // Blinking power pellet
+              if (Math.floor(this.globalTime * 5) % 2 === 0 || this.state === 'READY') {
+                ctx.fillStyle = '#ffb897';
+                const bigR = Math.max(4.5, ts * 0.29);
+                ctx.beginPath();
+                ctx.arc((c + 0.5) * ts, (r + 0.5) * ts, bigR, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              continue;
+            }
+
+            if (cell === '=') {
+              ctx.fillStyle = '#ffb8ff';
+              ctx.fillRect(c * ts, (r + 0.4) * ts, ts, ts * 0.2);
+              continue;
+            }
+
+            if (!this.isWallChar(cell)) continue;
+
+            const x = c * ts;
+            const y = r * ts;
+            const isLetter = this.isLetterWallChar(cell);
+
+            // Subtle dark navy fill inside D3 & FEST blocks so the letters stand out clearly
+            if (isLetter) {
+              ctx.fillStyle = 'rgba(18, 22, 95, 0.48)';
+              ctx.fillRect(x, y, ts, ts);
+            }
+
+            // Check neighbors to draw clean continuous double-line arcade borders
+            const top = r > 0 && this.isWallChar(this.grid[r - 1][c]);
+            const bottom = r < GRID_SIZE - 1 && this.isWallChar(this.grid[r + 1][c]);
+            const left = c > 0 && this.isWallChar(this.grid[r][c - 1]);
+            const right = c < GRID_SIZE - 1 && this.isWallChar(this.grid[r][c + 1]);
+
+            const insetOuter = ts * 0.14;
+            const insetInner = ts * 0.28;
+
+            ctx.strokeStyle = isLetter ? d3AccentColor : wallColor;
+            ctx.lineWidth = Math.max(1.5, ts * 0.085);
+
+            ctx.beginPath();
+            if (!top) {
+              ctx.moveTo(x + (left ? 0 : insetOuter), y + insetOuter);
+              ctx.lineTo(x + ts - (right ? 0 : insetOuter), y + insetOuter);
+              ctx.moveTo(x + (left ? 0 : insetInner), y + insetInner);
+              ctx.lineTo(x + ts - (right ? 0 : insetInner), y + insetInner);
+            }
+            if (!bottom) {
+              ctx.moveTo(x + (left ? 0 : insetOuter), y + ts - insetOuter);
+              ctx.lineTo(x + ts - (right ? 0 : insetOuter), y + ts - insetOuter);
+              ctx.moveTo(x + (left ? 0 : insetInner), y + ts - insetInner);
+              ctx.lineTo(x + ts - (right ? 0 : insetInner), y + ts - insetInner);
+            }
+            if (!left) {
+              ctx.moveTo(x + insetOuter, y + (top ? 0 : insetOuter));
+              ctx.lineTo(x + insetOuter, y + ts - (bottom ? 0 : insetOuter));
+              ctx.moveTo(x + insetInner, y + (top ? 0 : insetInner));
+              ctx.lineTo(x + insetInner, y + ts - (bottom ? 0 : insetInner));
+            }
+            if (!right) {
+              ctx.moveTo(x + ts - insetOuter, y + (top ? 0 : insetOuter));
+              ctx.lineTo(x + ts - insetOuter, y + ts - (bottom ? 0 : insetOuter));
+              ctx.moveTo(x + ts - insetInner, y + (top ? 0 : insetInner));
+              ctx.lineTo(x + ts - insetInner, y + ts - (bottom ? 0 : insetInner));
+            }
+            ctx.stroke();
+          }
+        }
+
+        // Draw Pac-Man
+        this.drawPacman(ctx, ts);
+
+        // Draw Ghosts (hidden during death spin)
+        if (this.state !== 'DYING') {
+          this.ghosts.forEach(g => this.drawGhost(ctx, g, ts));
+        }
+
+        // Draw Floating Scores
+        this.floatingScores.forEach(fs => {
+          ctx.fillStyle = fs.color;
+          ctx.font = `${Math.max(8, Math.floor(ts * 0.36))}px "Press Start 2P", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(fs.text, fs.x * ts, fs.y * ts);
+        });
+
+        // Overlay Status Text
+        ctx.textAlign = 'center';
+        if (this.state === 'READY') {
+          ctx.fillStyle = '#ffff00';
+          ctx.font = `${Math.max(10, Math.floor(ts * 0.46))}px "Press Start 2P", monospace`;
+          ctx.fillText('READY!', size / 2, ts * 13.7);
+        } else if (this.state === 'GAME_OVER') {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+          ctx.fillRect(ts * 3, ts * 11.8, ts * 15, ts * 5.4);
+          ctx.strokeStyle = '#ff0000';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ts * 3, ts * 11.8, ts * 15, ts * 5.4);
+
+          ctx.fillStyle = '#ff0000';
+          ctx.font = `${Math.max(11, Math.floor(ts * 0.52))}px "Press Start 2P", monospace`;
+          ctx.fillText('GAME OVER', size / 2, ts * 14.1);
+          ctx.fillStyle = '#ffff00';
+          ctx.font = `${Math.max(8, Math.floor(ts * 0.32))}px "Press Start 2P", monospace`;
+          ctx.fillText('PRESS RESET / TAP', size / 2, ts * 15.8);
+        } else if (this.paused) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          ctx.fillRect(ts * 4, ts * 12.2, ts * 13, ts * 4.6);
+          ctx.fillStyle = '#00ffff';
+          ctx.font = `${Math.max(10, Math.floor(ts * 0.48))}px "Press Start 2P", monospace`;
+          ctx.fillText('PAUSED', size / 2, ts * 14.3);
+          ctx.fillStyle = '#00ffff';
+          ctx.font = `${Math.max(8, Math.floor(ts * 0.34))}px "Press Start 2P", monospace`;
+          ctx.fillText('D3 FEST • 8 BIG DOTS', size / 2, ts * 16.3);
+        }
+      }
+
+      drawPacman(ctx, ts) {
+        const p = this.pacman;
+        const cx = p.x * ts;
+        const cy = p.y * ts;
+        const r = ts * 0.44;
+
+        ctx.fillStyle = '#ffff00';
+        ctx.beginPath();
+
+        if (this.state === 'DYING') {
+          const angle = Math.min(Math.PI, p.deathProgress * Math.PI);
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, -Math.PI / 2 + angle, Math.PI * 1.5 - angle);
+          ctx.closePath();
+          ctx.fill();
+          return;
+        }
+
+        let baseAngle = 0;
+        if (p.dir === DIRS.RIGHT) baseAngle = 0;
+        else if (p.dir === DIRS.DOWN) baseAngle = Math.PI / 2;
+        else if (p.dir === DIRS.LEFT) baseAngle = Math.PI;
+        else if (p.dir === DIRS.UP) baseAngle = -Math.PI / 2;
+
+        const mouth = p.mouthOpen * Math.PI;
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, baseAngle + mouth, baseAngle + Math.PI * 2 - mouth);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      drawGhost(ctx, g, ts) {
+        const cx = g.x * ts;
+        const cy = g.y * ts;
+        const r = ts * 0.44;
+
+        if (g.state !== 'EATEN') {
+          let bodyColor = g.color;
+          if (g.state === 'FRIGHTENED') {
+            const flashing = this.frightenedTimer < 2.2 && Math.floor(this.globalTime * 8) % 2 === 0;
+            bodyColor = flashing ? '#ffffff' : '#2121ff';
+          }
+
+          ctx.fillStyle = bodyColor;
+          ctx.beginPath();
+          ctx.arc(cx, cy - r * 0.1, r, Math.PI, 0, false);
+          ctx.lineTo(cx + r, cy + r * 0.85);
+
+          // Wavy arcade skirt
+          const wave = Math.floor(this.globalTime * 10) % 2 === 0;
+          const steps = 3;
+          const stepW = (r * 2) / steps;
+          for (let i = 0; i < steps; i++) {
+            const x1 = cx + r - i * stepW;
+            const x2 = x1 - stepW / 2;
+            const x3 = x1 - stepW;
+            const yPeak = cy + r * (wave ? 0.55 : 0.85);
+            const yTrough = cy + r * (wave ? 0.85 : 0.55);
+            ctx.lineTo(x2, yPeak);
+            ctx.lineTo(x3, yTrough);
+          }
+
+          ctx.closePath();
+          ctx.fill();
+
+          if (g.state === 'FRIGHTENED') {
+            const faceColor = this.frightenedTimer < 2.2 && Math.floor(this.globalTime * 8) % 2 === 0
+              ? '#ff0000'
+              : '#ffb897';
+            ctx.fillStyle = faceColor;
+            ctx.fillRect(cx - r * 0.42, cy - r * 0.25, r * 0.22, r * 0.22);
+            ctx.fillRect(cx + r * 0.2, cy - r * 0.25, r * 0.22, r * 0.22);
+            return;
+          }
+        }
+
+        // Classic directional white & blue eyes
+        const lookX = g.dir.x * r * 0.18;
+        const lookY = g.dir.y * r * 0.18;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.34 + lookX * 0.5, cy - r * 0.15 + lookY * 0.5, r * 0.26, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + r * 0.34 + lookX * 0.5, cy - r * 0.15 + lookY * 0.5, r * 0.26, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0022cc';
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.34 + lookX, cy - r * 0.15 + lookY, r * 0.14, 0, Math.PI * 2);
+        ctx.arc(cx + r * 0.34 + lookX, cy - r * 0.15 + lookY, r * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const game = new PacManD3Game();
+      game.audio.playStartJingle();
+    });
+  </script>
+</body>
+</html>

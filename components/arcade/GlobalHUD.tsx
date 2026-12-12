@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { usePlayer } from "@/lib/player-context";
-import { WORLDS, type WorldDefinition } from "@/lib/arcade-data";
+import { WORLDS, BONUS_PORTALS, type WorldDefinition } from "@/lib/arcade-data";
 import { PixelAvatar } from "./PixelAvatar";
 import { useRetroAudio } from "@/components/retro-audio";
 import {
@@ -13,8 +13,10 @@ import {
   VolumeX,
   Trophy,
   ChevronDown,
-  Menu,
   X,
+  Map as MapIcon,
+  CalendarDays,
+  FileText,
 } from "lucide-react";
 
 function getWorldForPath(pathname: string): WorldDefinition {
@@ -30,16 +32,35 @@ export function GlobalHUD() {
   const { soundEnabled, toggleAudio, playSfx } = useRetroAudio();
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
 
-  // Track world visit
+  // Track world visit (only for the 7 core worlds)
   useEffect(() => {
     if (!hydrated) return;
-    visitWorld(currentWorld.id);
-  }, [hydrated, currentWorld.id, visitWorld]);
+    if (pathname === "/" || WORLDS.some((w) => w.href !== "/" && pathname.startsWith(w.href))) {
+      visitWorld(currentWorld.id);
+    }
+  }, [hydrated, pathname, currentWorld.id, visitWorld]);
 
-  // Close world menu on route change
+  // Keyboard shortcut 'M' to toggle Quick Warp Map
   useEffect(() => {
-    setWorldMenuOpen(false);
-  }, [pathname]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key.toLowerCase() === "m") {
+        setWorldMenuOpen((o) => !o);
+      } else if (e.key === "Escape") {
+        setWorldMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const isLightHud = currentWorld.id === "merch";
 
@@ -71,18 +92,6 @@ export function GlobalHUD() {
               />
             </div>
           </Link>
-
-          <div
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1 border text-[9px] font-pixel tracking-wider truncate ${
-              isLightHud ? "bg-white/90" : "bg-black/60"
-            }`}
-            style={{
-              borderColor: currentWorld.accent,
-              color: currentWorld.accent,
-            }}
-          >
-            <span>{currentWorld.label}</span>
-          </div>
         </div>
 
         {/* Center: Direct 7-World Quick Nav (Desktop lg+) */}
@@ -215,43 +224,58 @@ export function GlobalHUD() {
             </span>
           </button>
 
-          {/* Mobile World Select Menu Button (hidden on desktop lg+) */}
+          {/* Quick Warp Map Button (Desktop & Mobile) */}
           <button
             type="button"
             onClick={() => {
               playSfx("blip");
               setWorldMenuOpen((o) => !o);
             }}
-            className="lg:hidden flex items-center gap-1 px-2 py-1.5 bg-black/80 border border-white/40 hover:border-white text-white font-pixel text-[9px] cursor-pointer"
+            className={`flex items-center gap-1 px-2 py-1.5 border font-pixel text-[9px] cursor-pointer ${
+              worldMenuOpen
+                ? "bg-[#ffe600] border-white text-black"
+                : "bg-black/80 border-white/40 hover:border-white text-white"
+            }`}
             aria-expanded={worldMenuOpen}
-            aria-label="World Select Menu"
+            aria-label="Quick Warp World Map (M)"
+            title="Quick Warp Map (Press M)"
           >
-            <span className="hidden sm:inline">WORLDS</span>
+            <MapIcon className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">MAP</span>
             {worldMenuOpen ? (
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3 hidden sm:block" />
             ) : (
               <ChevronDown className="w-3 h-3 hidden sm:block" />
             )}
-            <Menu className="w-3.5 h-3.5 sm:hidden" />
           </button>
         </div>
       </div>
 
-      {/* World Select Dropdown */}
+      {/* World Select & Quick Warp Dropdown */}
       {worldMenuOpen && (
-        <div className="border-t border-white/15 bg-[#070514]/98 backdrop-blur-md p-3 sm:p-4 shadow-2xl">
-          <div className="max-w-5xl mx-auto">
-            <div className="flex items-center justify-between mb-2.5">
+        <div className="border-t border-white/15 bg-[#070514]/98 backdrop-blur-md p-3 sm:p-4 shadow-2xl max-h-[82vh] overflow-y-auto">
+          <div className="max-w-5xl mx-auto space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-pixel text-[10px] text-[#ffe600]">
-                WORLD SELECT // DIRECT WARP
+                QUICK WARP // FAST TRAVEL (PRESS M)
               </span>
-              <span className="font-vt323 text-base text-zinc-400">
-                Current: {currentWorld.label}
-              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => playSfx("blip")}
+                  className="flex items-center gap-1 px-2 py-1 bg-[#ff007f]/20 border border-[#ff007f] text-[#ff007f] hover:bg-[#ff007f] hover:text-white font-pixel text-[8px]"
+                >
+                  <FileText className="w-3 h-3" />
+                  BROCHURE PDF
+                </a>
+              </div>
             </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
               {WORLDS.map((w) => {
-                const active = w.id === currentWorld.id;
+                const active = w.id === currentWorld.id && !pathname.startsWith("/schedule") && !pathname.startsWith("/gallery");
                 const visited = state.visitedPages.includes(w.id);
                 return (
                   <Link
@@ -270,10 +294,10 @@ export function GlobalHUD() {
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className="font-pixel text-[8px]"
+                        className="font-pixel text-[9px]"
                         style={{ color: w.accent }}
                       >
-                        W-{w.number}
+                        {w.shortName}
                       </span>
                       {visited && (
                         <span className="font-pixel text-[7px] text-[#39ff14]">
@@ -281,11 +305,52 @@ export function GlobalHUD() {
                         </span>
                       )}
                     </div>
-                    <span className="font-pixel text-[10px] text-white">
-                      {w.shortName}
-                    </span>
-                    <span className="font-vt323 text-sm text-zinc-400 leading-none">
-                      {w.gameTheme}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Bonus Portals: Schedule & Gallery */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-white/10">
+              {BONUS_PORTALS.map((portal) => {
+                const active = pathname.startsWith(portal.href);
+                return (
+                  <Link
+                    key={portal.id}
+                    href={portal.href}
+                    onClick={() => {
+                      playSfx("blip");
+                      setWorldMenuOpen(false);
+                    }}
+                    className={`p-2.5 border-2 flex items-center justify-between transition-all ${
+                      active
+                        ? "bg-white/10"
+                        : "bg-black/70 border-white/15 hover:border-white/60"
+                    }`}
+                    style={active ? { borderColor: portal.accent } : undefined}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <CalendarDays
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: portal.accent }}
+                      />
+                      <div>
+                        <p className="font-pixel text-[9px] text-white">
+                          {portal.shortName.toUpperCase()}
+                        </p>
+                        <p className="font-vt323 text-sm text-zinc-400 leading-none">
+                          {portal.id === "schedule" ? "4-7 FEB 2027" : portal.label}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className="font-pixel text-[7px] px-1.5 py-0.5 border"
+                      style={{
+                        borderColor: portal.accent,
+                        color: portal.accent,
+                      }}
+                    >
+                      {portal.id === "schedule" ? "TBA" : portal.badge}
                     </span>
                   </Link>
                 );

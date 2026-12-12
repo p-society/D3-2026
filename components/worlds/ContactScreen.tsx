@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FEST_CONFIG } from "@/lib/d3fest.config";
-import { CONTACT_COMMITTEES } from "@/lib/arcade-data";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";
 import { RetroFooter } from "@/components/retro-footer";
-import { Mail, Phone, MapPin, Send, Check, ExternalLink } from "lucide-react";
+import { Mail, MapPin, Send, Check, ExternalLink } from "lucide-react";
 
 function PixelHeart({ filled }: { filled: boolean }) {
   return (
@@ -44,6 +43,7 @@ export function ContactScreen() {
   const { playSfx } = useRetroAudio();
   const [choice, setChoice] = useState<"yes" | "no">("yes");
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [formData, setFormData] = useState({ name: "", email: "", query: "" });
 
   useEffect(() => {
@@ -61,18 +61,38 @@ export function ContactScreen() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    playSfx("coin");
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      setFormData({ name: "", email: "", query: "" });
-    }, 4000);
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setSubmitError(
+          data?.error ?? "Unable to send transmission. Please try again."
+        );
+        return;
+      }
+      playSfx("coin");
+      setSubmitted(true);
+      setTimeout(() => {
+        setSubmitted(false);
+        setFormData({ name: "", email: "", query: "" });
+      }, 4000);
+    } catch {
+      setSubmitError("Network error. Please check your connection and retry.");
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#05020c] text-white pt-14 sm:pt-16 flex flex-col justify-between">
+    <div className="min-h-screen bg-transparent text-white pt-14 sm:pt-16 flex flex-col justify-between">
       {/* IMAGE 3: BRIGHT PIXEL-ART SKY GAME OVER SCENE */}
       <section className="relative w-full bg-[#38bdf8] overflow-hidden border-b-8 border-[#14532d]">
         {/* Fluffy White Clouds */}
@@ -177,39 +197,6 @@ export function ContactScreen() {
           </p>
         </div>
 
-        {/* Committee Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
-          {CONTACT_COMMITTEES.map((c, idx) => (
-            <div
-              key={idx}
-              className="p-5 bg-black/90 border-2"
-              style={{ borderColor: c.accent }}
-            >
-              <span
-                className="font-pixel text-[8px] block mb-1"
-                style={{ color: c.accent }}
-              >
-                {c.category.toUpperCase()}
-              </span>
-              <h3 className="font-pixel text-xs text-white mb-1">{c.role}</h3>
-              <p className="font-vt323 text-lg text-zinc-400 mb-3">{c.name}</p>
-              <div className="space-y-1.5 font-vt323 text-lg text-zinc-200">
-                <a
-                  href={`mailto:${c.email}`}
-                  className="flex items-center gap-2 hover:text-[#00f0ff]"
-                >
-                  <Mail className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span className="truncate">{c.email}</span>
-                </a>
-                <div className="flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span>{c.phone}</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
         {/* Official Inboxes + Socials */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
           <div className="bg-black/85 border-2 border-[#00f0ff]/60 p-5">
@@ -294,9 +281,10 @@ export function ContactScreen() {
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setSubmitError(null);
+                      setFormData({ ...formData, name: e.target.value });
+                    }}
                     placeholder="Enter your name"
                     className="w-full bg-[#090514] border-2 border-white/20 px-3 py-2 text-white font-vt323 text-lg focus:border-[#00f0ff] outline-none"
                   />
@@ -309,9 +297,10 @@ export function ContactScreen() {
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setSubmitError(null);
+                      setFormData({ ...formData, email: e.target.value });
+                    }}
                     placeholder="player@example.com"
                     className="w-full bg-[#090514] border-2 border-white/20 px-3 py-2 text-white font-vt323 text-lg focus:border-[#00f0ff] outline-none"
                   />
@@ -324,13 +313,22 @@ export function ContactScreen() {
                     rows={4}
                     required
                     value={formData.query}
-                    onChange={(e) =>
-                      setFormData({ ...formData, query: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setSubmitError(null);
+                      setFormData({ ...formData, query: e.target.value });
+                    }}
                     placeholder="Write your query here..."
                     className="w-full bg-[#090514] border-2 border-white/20 px-3 py-2 text-white font-vt323 text-lg focus:border-[#00f0ff] outline-none"
                   />
                 </div>
+                {submitError && (
+                  <p
+                    role="alert"
+                    className="p-2.5 bg-red-950/80 border border-red-500 text-red-200 font-vt323 text-lg"
+                  >
+                    {submitError}
+                  </p>
+                )}
                 <button
                   type="submit"
                   className="w-full py-3 bg-[#00f0ff] hover:bg-[#00f0ff]/90 text-black font-pixel text-[10px] font-bold border-2 border-white cursor-pointer"

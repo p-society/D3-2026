@@ -1,6 +1,6 @@
 import React from "react";
-import { ItemShopWorld } from "@/components/worlds/ItemShopWorld";
+import { MerchSection } from "@/components/merch-section";
 
 export default function MerchPage() {
-  return <ItemShopWorld />;
+  return <MerchSection />;
 }

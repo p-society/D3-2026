@@ -1,806 +1,2054 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import Link from "next/link";
 import { FEST_CONFIG, type EventItem } from "@/lib/d3fest.config";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";
 import type { GhostId } from "@/lib/arcade-data";
 import {
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ExternalLink,
   Search,
   X,
   Calendar,
   Clock,
   MapPin,
   Lock,
-  Sparkles,
-  CheckCircle2,
   BookOpen,
+  Bookmark,
+  ExternalLink,
+  Zap,
+  RotateCcw,
+  Pause,
+  Play,
 } from "lucide-react";
 
-// 15 cols x 11 rows Pac-Man maze
-// '#' = Blue Wall, '.' = Dot, 'P' = Power Pellet, 'E' = Exit Tunnel to About
-const MAZE_GRID = [
-  "###############",
-  "#P..#.....#..P#",
-  "#.#.#.###.#.#.#",
-  "#.............#",
-  "###.#.###.#.###",
-  "#.....#.#.....#",
-  "###.#.###.#.###",
-  "#.............#",
-  "#.#.#.###.#.#.#",
-  "#P..#.....#..P#",
-  "#######E#######",
+// ============================================================================
+// EXACT 21x21 PAC-MAN "D3 FEST" MAZE FROM pac_man_game.html
+// ============================================================================
+const RAW_MAP = [
+  "#####################",
+  "#...................#",
+  "#.##..DDDD...333.##.#",
+  "#.##..D   D....3.##.#",
+  "#.....D   D....3....#",
+  "#.##..D   D..333.##.#",
+  "#.##..D   D....3.##.#",
+  "#.....D   D....3....#",
+  "#.#...DDDD...333..#.#",
+  "#.#...............#.#",
+  "#...##..##=##..##...#",
+  "X.......#GGG#.......X",
+  "#.##.##.#####.##.##.#",
+  "#.........P.........#",
+  "#..FFF.EEE.SSS.TTT..#",
+  "#..F...E...S....T...#",
+  "#..FFF.EEE.SSS..T...#",
+  "#..F...E.....S..T...#",
+  "#..F...EEE.SSS..T...#",
+  "#...................#",
+  "#####################",
 ];
 
-const ROWS = MAZE_GRID.length;
-const COLS = MAZE_GRID[0].length;
+const GRID_SIZE = 21;
+const TUNNEL_ROW = 11;
 
-interface GhostCategory {
-  id: GhostId;
+interface DirVec {
+  x: number;
+  y: number;
   name: string;
-  shortLabel: string;
-  color: string;
-  categoryTitle: string;
-  subtitle: string;
-  pos: { r: number; c: number };
-  eventIds: string[];
 }
 
-const GHOST_CATEGORIES: GhostCategory[] = [
-  {
-    id: "blinky",
-    name: "BLINKY",
-    shortLabel: "CODING & CYBER",
-    color: "#ef4444",
-    categoryTitle: "CODING, HACKATHONS & CYBER",
-    subtitle: "TechSoc Flagships & Design",
-    pos: { r: 1, c: 13 },
-    eventIds: [
-      "craft-n-code",
-      "code-kombat",
-      "techxpo",
-      "ctf-arena",
-      "ui-ux-showdown",
-    ],
-  },
-  {
-    id: "pinky",
-    name: "PINKY",
-    shortLabel: "ROBOTICS (ARS)",
-    color: "#f472b6",
-    categoryTitle: "ROBOTICS & HARDWARE (ARS)",
-    subtitle: "Bots, Drones & Makers",
-    pos: { r: 9, c: 1 },
-    eventIds: [
-      "bot-bowl",
-      "flytron",
-      "robo-rash",
-      "ground-zero",
-      "buildathon",
-      "experience-center",
-    ],
-  },
-  {
-    id: "inky",
-    name: "INKY",
-    shortLabel: "WORKSHOPS",
-    color: "#06b6d4",
-    categoryTitle: "WORKSHOPS & TECH TALKS",
-    subtitle: "Masterclasses & Dialogues",
-    pos: { r: 9, c: 13 },
-    eventIds: ["workshop-exe", "dev-dialogue", "mechlab-io"],
-  },
-  {
-    id: "clyde",
-    name: "CLYDE",
-    shortLabel: "CEREMONIES",
-    color: "#f97316",
-    categoryTitle: "FESTIVAL CEREMONIES",
-    subtitle: "Inauguration, Retro & Gala",
-    pos: { r: 5, c: 11 },
-    eventIds: ["welcoming-ceremony", "bits-of-past", "closing-ceremony"],
-  },
-];
+const DIRS: Record<"NONE" | "UP" | "DOWN" | "LEFT" | "RIGHT", DirVec> = {
+  NONE: { x: 0, y: 0, name: "NONE" },
+  UP: { x: 0, y: -1, name: "UP" },
+  DOWN: { x: 0, y: 1, name: "DOWN" },
+  LEFT: { x: -1, y: 0, name: "LEFT" },
+  RIGHT: { x: 1, y: 0, name: "RIGHT" },
+};
 
-const MAZE_COINS: { id: string; r: number; c: number }[] = [
-  { id: "events-coin-1", r: 1, c: 7 },
-  { id: "events-coin-2", r: 3, c: 3 },
-  { id: "events-coin-3", r: 3, c: 11 },
-  { id: "events-coin-4", r: 5, c: 2 },
-  { id: "events-coin-5", r: 7, c: 5 },
-  { id: "events-coin-6", r: 7, c: 9 },
-  { id: "events-coin-7", r: 9, c: 7 },
-];
+type GhostState = "IN_HOUSE" | "EXITING_HOUSE" | "NORMAL" | "FRIGHTENED" | "EATEN";
 
-function PixelGhost({ color, active }: { color: string; active: boolean }) {
+interface GhostObj {
+  id: GhostId;
+  name: string;
+  color: string;
+  x: number;
+  y: number;
+  dir: DirVec;
+  speed: number;
+  scatterTarget: { x: number; y: number };
+  state: GhostState;
+  releaseTimer: number;
+  lastTurnTile: string;
+}
+
+interface FloatingScore {
+  x: number;
+  y: number;
+  text: string;
+  timer: number;
+  color: string;
+}
+
+const EXAGGERATED_EVENT_LINES: Record<
+  string,
+  { line: string; shortDesc: string; ghostColor: string }
+> = {
+  "craft-n-code": {
+    line: "24 HOURS! ZERO SLEEP! PURE CODE CHAOS!!",
+    shortDesc: "National 6-state hackathon for builders & sleepless innovators.",
+    ghostColor: "#ff0000",
+  },
+  "code-kombat": {
+    line: "1V1 ALGORITHMIC DEATHMATCH!!",
+    shortDesc: "Live elimination coding duels on the giant auditorium screen.",
+    ghostColor: "#ffb8ff",
+  },
+  techxpo: {
+    line: "INVENTIONS FROM THE YEAR 3000!!",
+    shortDesc: "Showcase wild AI, hardware & future-tech prototypes live.",
+    ghostColor: "#00ffff",
+  },
+  "ctf-arena": {
+    line: "BREACH THE MAINFRAME OR GET PWNED!!",
+    shortDesc: "High-stakes cybersecurity capture-the-flag warfare.",
+    ghostColor: "#ffb852",
+  },
+  "ui-ux-showdown": {
+    line: "DESIGN AT SUPERSONIC PIXEL SPEED!!",
+    shortDesc: "Craft futuristic product interfaces under intense clock pressure.",
+    ghostColor: "#ffb8ff",
+  },
+  "bot-bowl": {
+    line: "HIGH-VOLTAGE ROBO-SOCCER CARNAGE!!",
+    shortDesc: "Custom combat bots slam, dribble & score at full torque.",
+    ghostColor: "#ff0000",
+  },
+  flytron: {
+    line: "SUPERSONIC FPV DRONE DOGFIGHT!!",
+    shortDesc: "Thread razor-thin neon obstacle gates at breakneck speed.",
+    ghostColor: "#00ffff",
+  },
+  "robo-rash": {
+    line: "ALL-TERRAIN METAL FURY ROAD!!",
+    shortDesc: "Endurance rover gauntlet across mud, ramps & brutal twists.",
+    ghostColor: "#ffb852",
+  },
+  "ground-zero": {
+    line: "AUTONOMOUS RESCUE STRIKE MISSION!!",
+    shortDesc: "Navigate disaster zones with sensor-packed smart bots.",
+    ghostColor: "#ff0000",
+  },
+  buildathon: {
+    line: "SOLDER, WIRE & SHIP OR BUST!!",
+    shortDesc: "Hardware prototyping sprint from raw chips to working machines.",
+    ghostColor: "#00ffff",
+  },
+  "experience-center": {
+    line: "STEP INSIDE THE SCI-FI HOLODECK!!",
+    shortDesc: "Hands-on VR, retro arcade rigs & interactive AI demos.",
+    ghostColor: "#ffb8ff",
+  },
+  "workshop-exe": {
+    line: "DOWNLOAD +999 DEV SUPERPOWERS!!",
+    shortDesc: "Deep-dive masterclasses led by top industry engineers.",
+    ghostColor: "#ffb852",
+  },
+  "dev-dialogue": {
+    line: "UNCENSORED TECH LEGEND SECRETS!!",
+    shortDesc: "Raw founder talks on startups, scale & breakthrough engineering.",
+    ghostColor: "#00ffff",
+  },
+  "mechlab-io": {
+    line: "COMMAND CYBERNETIC ROBOTS LIVE!!",
+    shortDesc: "Flash firmware & wire autonomous actuators on the bench.",
+    ghostColor: "#ff0000",
+  },
+  "welcoming-ceremony": {
+    line: "PLAYER 01 PRESS START EXPLOSION!!",
+    shortDesc: "3,200+ innovators ignite 4 days of non-stop techfest energy.",
+    ghostColor: "#ffb8ff",
+  },
+  "bits-of-past": {
+    line: "1980S RETRO ARCADE TIME-WARP!!",
+    shortDesc: "Vintage consoles, CRT rigs & chiptune community celebration.",
+    ghostColor: "#ffb852",
+  },
+  "closing-ceremony": {
+    line: "CHAMPIONS CROWNED & 1.9L+ PRIZES!!",
+    shortDesc: "Grand awards gala, trophies & unforgettable closing finale.",
+    ghostColor: "#ffff00",
+  },
+};
+
+function isWallChar(ch: string) {
   return (
-    <svg
-      viewBox="0 0 14 14"
-      width={28}
-      height={28}
-      shapeRendering="crispEdges"
-      className={active ? "scale-110 drop-shadow-[0_0_8px_#fff]" : ""}
-    >
+    ch === "#" ||
+    ch === "D" ||
+    ch === "3" ||
+    ch === "F" ||
+    ch === "E" ||
+    ch === "S" ||
+    ch === "T"
+  );
+}
+
+function isLetterWallChar(ch: string) {
+  return (
+    ch === "D" ||
+    ch === "3" ||
+    ch === "F" ||
+    ch === "E" ||
+    ch === "S" ||
+    ch === "T"
+  );
+}
+
+function buildPacMazeGrid(): {
+  grid: string[][];
+  totalPellets: number;
+  bigDots: number;
+} {
+  const grid: string[][] = [];
+  let totalPellets = 0;
+  let bigDots = 0;
+  const pelletCandidates: { r: number; c: number }[] = [];
+
+  for (let r = 0; r < GRID_SIZE; r++) {
+    const row: string[] = [];
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const ch = RAW_MAP[r][c];
+      row.push(ch);
+      if (ch === ".") {
+        totalPellets++;
+        pelletCandidates.push({ r, c });
+      }
+    }
+    grid.push(row);
+  }
+
+  const zones = [
+    (p: { r: number; c: number }) => p.r <= 6 && p.c <= 6,
+    (p: { r: number; c: number }) => p.r <= 6 && p.c >= 7 && p.c <= 13,
+    (p: { r: number; c: number }) => p.r <= 6 && p.c >= 14,
+    (p: { r: number; c: number }) => p.r >= 7 && p.r <= 13 && p.c <= 7,
+    (p: { r: number; c: number }) => p.r >= 7 && p.r <= 13 && p.c >= 13,
+    (p: { r: number; c: number }) => p.r >= 14 && p.c <= 6,
+    (p: { r: number; c: number }) => p.r >= 14 && p.c >= 7 && p.c <= 13,
+    (p: { r: number; c: number }) => p.r >= 14 && p.c >= 14,
+  ];
+
+  const chosenBigDots: { r: number; c: number }[] = [];
+  for (const zoneFn of zones) {
+    const inZone = pelletCandidates.filter(
+      (cand) =>
+        zoneFn(cand) &&
+        chosenBigDots.every(
+          (ch) => Math.abs(ch.r - cand.r) + Math.abs(ch.c - cand.c) >= 4
+        )
+    );
+    if (inZone.length > 0) {
+      chosenBigDots.push(inZone[Math.floor(Math.random() * inZone.length)]);
+    }
+  }
+
+  if (chosenBigDots.length < 8) {
+    const remaining = pelletCandidates.filter(
+      (cand) =>
+        !chosenBigDots.some((ch) => ch.r === cand.r && ch.c === cand.c)
+    );
+    for (const cand of remaining) {
+      if (chosenBigDots.length >= 8) break;
+      chosenBigDots.push(cand);
+    }
+  }
+
+  for (const pos of chosenBigDots) {
+    grid[pos.r][pos.c] = "O";
+    bigDots++;
+  }
+
+  return { grid, totalPellets, bigDots };
+}
+
+function MiniGhostBadge({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 14 14" width={18} height={18} shapeRendering="crispEdges">
       <path
         d="M4 1h6v1h2v2h1v9h-2v-1h-2v1h-2v-1h-2v1H3v-1H1V4h1V2h2V1z"
         fill={color}
       />
       <rect x="3" y="4" width="3" height="3" fill="#ffffff" />
       <rect x="8" y="4" width="3" height="3" fill="#ffffff" />
-      <rect x="4" y="5" width="2" height="2" fill="#1d4ed8" />
-      <rect x="9" y="5" width="2" height="2" fill="#1d4ed8" />
+      <rect x="4" y="5" width="2" height="2" fill="#0022cc" />
+      <rect x="9" y="5" width="2" height="2" fill="#0022cc" />
     </svg>
   );
 }
 
+const CATEGORY_GHOST_COLORS: Record<string, string> = {
+  Ceremonies: "#ffb8ff",
+  "Workshops & Tech Talk": "#ffb852",
+  "Tech events": "#00ffff",
+  "Robotics (Tars) events": "#ff0000",
+};
+
 export function PacManMaze() {
-  const router = useRouter();
-  const { state, collectCoin, hasCollectedCoin, discoverGhost } = usePlayer();
+  const { state, collectCoin, discoverGhost, toggleSavedEvent } = usePlayer();
   const { playSfx } = useRetroAudio();
 
-  const [pacPos, setPacPos] = useState<{ r: number; c: number }>({ r: 1, c: 1 });
-  const [pacDir, setPacDir] = useState<"right" | "left" | "up" | "down">("right");
-  const [eatenDots, setEatenDots] = useState<string[]>([]);
-  const [ghostModalId, setGhostModalId] = useState<GhostId | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const [hudScore, setHudScore] = useState(0);
+  const [hudHighScore, setHudHighScore] = useState(10000);
+  const [hudBigDots, setHudBigDots] = useState(8);
+  const [hudLives, setHudLives] = useState(3);
+  const [hudLevel, setHudLevel] = useState(1);
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [onlySaved, setOnlySaved] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [gameStarted, setGameStarted] = useState(false);
+  const gameStartedRef = useRef(false);
+
+  // Power-Dot Pause & 2-Event Exaggerated Spotlight Popup
+  const [powerPopupEvents, setPowerPopupEvents] = useState<EventItem[] | null>(
+    null
+  );
+  const powerPopupOpenRef = useRef(false);
+  const powerBatchRef = useRef(0);
 
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [craftEvent, setCraftEvent] = useState<EventItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterMode, setFilterMode] = useState<"ALL" | GhostId>("ALL");
 
-  const openGhostWindow = useCallback(
-    (ghostId: GhostId) => {
-      discoverGhost(ghostId);
-      setGhostModalId(ghostId);
-      playSfx("powerup");
+  const playSfxRef = useRef(playSfx);
+  const collectCoinRef = useRef(collectCoin);
+  const discoverGhostRef = useRef(discoverGhost);
+
+  useEffect(() => {
+    playSfxRef.current = playSfx;
+  }, [playSfx]);
+  useEffect(() => {
+    collectCoinRef.current = collectCoin;
+  }, [collectCoin]);
+  useEffect(() => {
+    discoverGhostRef.current = discoverGhost;
+  }, [discoverGhost]);
+
+  const gameRef = useRef<{
+    grid: string[][];
+    tileSize: number;
+    score: number;
+    highScore: number;
+    lives: number;
+    level: number;
+    totalPellets: number;
+    pelletsRemaining: number;
+    bigDotsRemaining: number;
+    state: "READY" | "PLAYING" | "DYING" | "LEVEL_CLEAR" | "GAME_OVER";
+    stateTimer: number;
+    paused: boolean;
+    globalTime: number;
+    modeIndex: number;
+    modeTimer: number;
+    currentGhostMode: "SCATTER" | "CHASE";
+    frightenedTimer: number;
+    frightenedDuration: number;
+    ghostCombo: number;
+    floatingScores: FloatingScore[];
+    pacman: {
+      x: number;
+      y: number;
+      dir: DirVec;
+      nextDir: DirVec;
+      speed: number;
+      mouthOpen: number;
+      mouthSpeed: number;
+      moving: boolean;
+      deathProgress: number;
+    };
+    ghosts: GhostObj[];
+  } | null>(null);
+
+  const createInitialEntities = (level: number) => {
+    const baseGhostSpeed = 5.0 + Math.min(level - 1, 5) * 0.22;
+    return {
+      pacman: {
+        x: 10.5,
+        y: 13.5,
+        dir: DIRS.LEFT,
+        nextDir: DIRS.LEFT,
+        speed: 5.8 + Math.min(level - 1, 5) * 0.22,
+        mouthOpen: 0.2,
+        mouthSpeed: 0.14,
+        moving: false,
+        deathProgress: 0,
+      },
+      ghosts: [
+        {
+          id: "blinky" as GhostId,
+          name: "BLINKY",
+          color: "#ff0000",
+          x: 10.5,
+          y: 9.5,
+          dir: DIRS.LEFT,
+          speed: baseGhostSpeed,
+          scatterTarget: { x: 19, y: 1 },
+          state: "NORMAL" as GhostState,
+          releaseTimer: 0,
+          lastTurnTile: "",
+        },
+        {
+          id: "pinky" as GhostId,
+          name: "PINKY",
+          color: "#ffb8ff",
+          x: 10.5,
+          y: 11.5,
+          dir: DIRS.UP,
+          speed: baseGhostSpeed * 0.97,
+          scatterTarget: { x: 1, y: 1 },
+          state: "IN_HOUSE" as GhostState,
+          releaseTimer: 0.8,
+          lastTurnTile: "",
+        },
+        {
+          id: "inky" as GhostId,
+          name: "INKY",
+          color: "#00ffff",
+          x: 9.5,
+          y: 11.5,
+          dir: DIRS.UP,
+          speed: baseGhostSpeed * 0.95,
+          scatterTarget: { x: 19, y: 19 },
+          state: "IN_HOUSE" as GhostState,
+          releaseTimer: 2.0,
+          lastTurnTile: "",
+        },
+        {
+          id: "clyde" as GhostId,
+          name: "CLYDE",
+          color: "#ffb852",
+          x: 11.5,
+          y: 11.5,
+          dir: DIRS.UP,
+          speed: baseGhostSpeed * 0.93,
+          scatterTarget: { x: 1, y: 19 },
+          state: "IN_HOUSE" as GhostState,
+          releaseTimer: 3.2,
+          lastTurnTile: "",
+        },
+      ],
+    };
+  };
+
+  const dismissPowerPopupAndResume = useCallback(
+    (nextDir?: DirVec) => {
+      if (!powerPopupOpenRef.current) return;
+      powerPopupOpenRef.current = false;
+      setPowerPopupEvents(null);
+      if (nextDir && gameRef.current) {
+        gameRef.current.pacman.nextDir = nextDir;
+      }
+      playSfxRef.current("blip");
     },
-    [discoverGhost, playSfx]
+    []
   );
 
-  const movePacman = useCallback(
-    (dr: number, dc: number, dir: "right" | "left" | "up" | "down") => {
-      setPacDir(dir);
-      setPacPos((prev) => {
-        const nr = prev.r + dr;
-        const nc = prev.c + dc;
-        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return prev;
-        const cell = MAZE_GRID[nr][nc];
-        if (cell === "#") return prev;
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-        // Entering the in-game tunnel exits to World 03 (About)
-        if (cell === "E") {
-          playSfx("powerup");
-          router.push("/about");
-          return { r: nr, c: nc };
+  const resetFullGame = useCallback(() => {
+    const built = buildPacMazeGrid();
+    const entities = createInitialEntities(1);
+    const savedHigh = (() => {
+      try {
+        const raw = window.localStorage.getItem("pacman_d3_highscore");
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 10000;
+      } catch {
+        return 10000;
+      }
+    })();
+    gameRef.current = {
+      grid: built.grid,
+      tileSize: 24,
+      score: 0,
+      highScore: savedHigh,
+      lives: 3,
+      level: 1,
+      totalPellets: built.totalPellets,
+      pelletsRemaining: built.totalPellets,
+      bigDotsRemaining: built.bigDots,
+      state: "READY",
+      stateTimer: 1.8,
+      paused: false,
+      globalTime: 0,
+      modeIndex: 0,
+      modeTimer: 7,
+      currentGhostMode: "SCATTER",
+      frightenedTimer: 0,
+      frightenedDuration: 8.5,
+      ghostCombo: 0,
+      floatingScores: [],
+      ...entities,
+    };
+    powerBatchRef.current = 0;
+    powerPopupOpenRef.current = false;
+    touchStartRef.current = null;
+    setPowerPopupEvents(null);
+    setUserPaused(false);
+    gameStartedRef.current = true;
+    setGameStarted(true);
+    setHudScore(0);
+    queueMicrotask(() => setHudHighScore(savedHigh));
+    setHudBigDots(built.bigDots);
+    setHudLives(3);
+    setHudLevel(1);
+    playSfxRef.current("start");
+  }, []);
+
+  const startGame = useCallback(() => {
+    gameStartedRef.current = true;
+    setGameStarted(true);
+    if (gameRef.current) {
+      gameRef.current.state = "PLAYING";
+    }
+    playSfxRef.current("start");
+  }, []);
+
+  const setDirection = useCallback(
+    (dir: DirVec) => {
+      if (!gameStartedRef.current) return;
+      if (powerPopupOpenRef.current) {
+        dismissPowerPopupAndResume(dir);
+        return;
+      }
+      const g = gameRef.current;
+      if (!g) return;
+      if (g.state === "GAME_OVER") {
+        resetFullGame();
+        if (gameRef.current) {
+          gameRef.current.pacman.nextDir = dir;
         }
+        return;
+      }
+      g.pacman.nextDir = dir;
+    },
+    [dismissPowerPopupAndResume, resetFullGame]
+  );
 
-        const cellKey = `${nr}-${nc}`;
-        setEatenDots((dots) => (dots.includes(cellKey) ? dots : [...dots, cellKey]));
+  // Initialize & Run exact 21x21 Pac-Man D3 Canvas Engine
+  useEffect(() => {
+    const built = buildPacMazeGrid();
+    const entities = createInitialEntities(1);
+    const savedHigh = (() => {
+      try {
+        const raw = window.localStorage.getItem("pacman_d3_highscore");
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 10000;
+      } catch {
+        return 10000;
+      }
+    })();
+    queueMicrotask(() => setHudHighScore(savedHigh));
 
-        const coin = MAZE_COINS.find((m) => m.r === nr && m.c === nc);
-        if (coin && !hasCollectedCoin(coin.id)) {
-          collectCoin(coin.id, 5);
-        }
+    gameRef.current = {
+      grid: built.grid,
+      tileSize: 24,
+      score: 0,
+      highScore: savedHigh,
+      lives: 3,
+      level: 1,
+      totalPellets: built.totalPellets,
+      pelletsRemaining: built.totalPellets,
+      bigDotsRemaining: built.bigDots,
+      state: "READY",
+      stateTimer: 1.8,
+      paused: false,
+      globalTime: 0,
+      modeIndex: 0,
+      modeTimer: 7,
+      currentGhostMode: "SCATTER",
+      frightenedTimer: 0,
+      frightenedDuration: 8.5,
+      ghostCombo: 0,
+      floatingScores: [],
+      ...entities,
+    };
 
-        const hitGhost = GHOST_CATEGORIES.find(
-          (g) => g.pos.r === nr && g.pos.c === nc
+    const modeSchedule: { mode: "SCATTER" | "CHASE"; duration: number }[] = [
+      { mode: "SCATTER", duration: 7 },
+      { mode: "CHASE", duration: 20 },
+      { mode: "SCATTER", duration: 7 },
+      { mode: "CHASE", duration: 20 },
+      { mode: "SCATTER", duration: 5 },
+      { mode: "CHASE", duration: Infinity },
+    ];
+
+    const handleResize = () => {
+      const wrapper = wrapperRef.current;
+      const canvas = canvasRef.current;
+      const g = gameRef.current;
+      if (!wrapper || !canvas || !g) return;
+      const rect = wrapper.getBoundingClientRect();
+      const w = Math.max(240, Math.floor(rect.width));
+      const h = Math.max(240, Math.floor(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const logicalTile = 24;
+      const logicalSize = GRID_SIZE * logicalTile;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.setTransform(
+          dpr * (w / logicalSize),
+          0,
+          0,
+          dpr * (h / logicalSize),
+          0,
+          0
         );
-        if (hitGhost) {
-          openGhostWindow(hitGhost.id);
+      }
+      g.tileSize = logicalTile;
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+
+    const isWalkablePac = (g: NonNullable<typeof gameRef.current>, col: number, row: number) => {
+      if (row === TUNNEL_ROW && (col < 0 || col >= GRID_SIZE)) return true;
+      if (col < 0 || col >= GRID_SIZE || row < 0 || row >= GRID_SIZE) return false;
+      const cell = g.grid[row][col];
+      return !isWallChar(cell) && cell !== "=" && cell !== "G";
+    };
+
+    const isWalkableGhost = (
+      g: NonNullable<typeof gameRef.current>,
+      col: number,
+      row: number,
+      ghost: GhostObj
+    ) => {
+      if (row === TUNNEL_ROW && (col < 0 || col >= GRID_SIZE)) return true;
+      if (col < 0 || col >= GRID_SIZE || row < 0 || row >= GRID_SIZE) return false;
+      const cell = g.grid[row][col];
+      if (isWallChar(cell)) return false;
+      if (cell === "=") return ghost.state === "EXITING_HOUSE" || ghost.state === "EATEN";
+      if (cell === "G") {
+        return (
+          ghost.state === "IN_HOUSE" ||
+          ghost.state === "EXITING_HOUSE" ||
+          ghost.state === "EATEN"
+        );
+      }
+      return true;
+    };
+
+    let lastTime = 0;
+    let rafId = 0;
+    let lastPersistedHigh = savedHigh;
+
+    // Pre-render static maze walls once onto offscreen canvases (massive 60fps perf boost)
+    const logicalTile = 24;
+    const logicalSize = GRID_SIZE * logicalTile;
+    const buildWallLayer = (flashClear: boolean) => {
+      const off = document.createElement("canvas");
+      off.width = logicalSize;
+      off.height = logicalSize;
+      const octx = off.getContext("2d");
+      if (!octx) return off;
+      const wallColor = flashClear ? "#ffffff" : "#2121ff";
+      const d3AccentColor = flashClear ? "#ffff00" : "#3b4bff";
+      const ts = logicalTile;
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const cell = built.grid[r][c];
+          if (!isWallChar(cell)) continue;
+          const x = c * ts;
+          const y = r * ts;
+          const isLetter = isLetterWallChar(cell);
+          if (isLetter) {
+            octx.fillStyle = "rgba(18, 22, 95, 0.48)";
+            octx.fillRect(x, y, ts, ts);
+          }
+          const top = r > 0 && isWallChar(built.grid[r - 1][c]);
+          const bottom = r < GRID_SIZE - 1 && isWallChar(built.grid[r + 1][c]);
+          const left = c > 0 && isWallChar(built.grid[r][c - 1]);
+          const right = c < GRID_SIZE - 1 && isWallChar(built.grid[r][c + 1]);
+          const insetOuter = ts * 0.14;
+          const insetInner = ts * 0.28;
+          octx.strokeStyle = isLetter ? d3AccentColor : wallColor;
+          octx.lineWidth = Math.max(1.5, ts * 0.085);
+          octx.beginPath();
+          if (!top) {
+            octx.moveTo(x + (left ? 0 : insetOuter), y + insetOuter);
+            octx.lineTo(x + ts - (right ? 0 : insetOuter), y + insetOuter);
+            octx.moveTo(x + (left ? 0 : insetInner), y + insetInner);
+            octx.lineTo(x + ts - (right ? 0 : insetInner), y + insetInner);
+          }
+          if (!bottom) {
+            octx.moveTo(x + (left ? 0 : insetOuter), y + ts - insetOuter);
+            octx.lineTo(x + ts - (right ? 0 : insetOuter), y + ts - insetOuter);
+            octx.moveTo(x + (left ? 0 : insetInner), y + ts - insetInner);
+            octx.lineTo(x + ts - (right ? 0 : insetInner), y + ts - insetInner);
+          }
+          if (!left) {
+            octx.moveTo(x + insetOuter, y + (top ? 0 : insetOuter));
+            octx.lineTo(x + insetOuter, y + ts - (bottom ? 0 : insetOuter));
+            octx.moveTo(x + insetInner, y + (top ? 0 : insetInner));
+            octx.lineTo(x + insetInner, y + ts - (bottom ? 0 : insetInner));
+          }
+          if (!right) {
+            octx.moveTo(x + ts - insetOuter, y + (top ? 0 : insetOuter));
+            octx.lineTo(x + ts - insetOuter, y + ts - (bottom ? 0 : insetOuter));
+            octx.moveTo(x + ts - insetInner, y + (top ? 0 : insetInner));
+            octx.lineTo(x + ts - insetInner, y + ts - (bottom ? 0 : insetInner));
+          }
+          octx.stroke();
+        }
+      }
+      return off;
+    };
+    const normalWallCanvas = buildWallLayer(false);
+    const flashWallCanvas = buildWallLayer(true);
+
+    const addScore = (g: NonNullable<typeof gameRef.current>, pts: number) => {
+      g.score += pts;
+      setHudScore(g.score);
+      if (g.score > g.highScore) {
+        g.highScore = g.score;
+        setHudHighScore(g.highScore);
+        if (g.highScore - lastPersistedHigh >= 100) {
+          lastPersistedHigh = g.highScore;
+          window.localStorage.setItem("pacman_d3_highscore", String(g.highScore));
+        }
+      }
+    };
+
+    const update = (dt: number) => {
+      const g = gameRef.current;
+      if (!g) return;
+
+      for (let i = g.floatingScores.length - 1; i >= 0; i--) {
+        g.floatingScores[i].timer -= dt;
+        g.floatingScores[i].y -= dt * 0.6;
+        if (g.floatingScores[i].timer <= 0) g.floatingScores.splice(i, 1);
+      }
+
+      if (g.state === "READY") {
+        g.stateTimer -= dt;
+        if (g.stateTimer <= 0) g.state = "PLAYING";
+        return;
+      }
+
+      if (g.state === "DYING") {
+        g.pacman.deathProgress += dt * 0.85;
+        if (g.pacman.deathProgress >= 1) {
+          g.lives -= 1;
+          setHudLives(Math.max(0, g.lives));
+          if (g.lives < 0) {
+            g.state = "GAME_OVER";
+            if (g.highScore > lastPersistedHigh) {
+              lastPersistedHigh = g.highScore;
+              window.localStorage.setItem("pacman_d3_highscore", String(g.highScore));
+            }
+          } else {
+            const ents = createInitialEntities(g.level);
+            g.pacman = ents.pacman;
+            g.ghosts = ents.ghosts;
+            g.frightenedTimer = 0;
+            g.state = "READY";
+            g.stateTimer = 1.5;
+          }
+        }
+        return;
+      }
+
+      if (g.state === "LEVEL_CLEAR") {
+        g.stateTimer -= dt;
+        if (g.stateTimer <= 0) {
+          g.level += 1;
+          setHudLevel(g.level);
+          const builtNext = buildPacMazeGrid();
+          g.grid = builtNext.grid;
+          g.totalPellets = builtNext.totalPellets;
+          g.pelletsRemaining = builtNext.totalPellets;
+          g.bigDotsRemaining = builtNext.bigDots;
+          setHudBigDots(builtNext.bigDots);
+          const ents = createInitialEntities(g.level);
+          g.pacman = ents.pacman;
+          g.ghosts = ents.ghosts;
+          g.frightenedTimer = 0;
+          g.state = "READY";
+          g.stateTimer = 1.8;
+        }
+        return;
+      }
+
+      if (g.state !== "PLAYING") return;
+
+      if (g.frightenedTimer > 0) {
+        g.frightenedTimer -= dt;
+        if (g.frightenedTimer <= 0) {
+          g.frightenedTimer = 0;
+          g.ghostCombo = 0;
+          g.ghosts.forEach((gh) => {
+            if (gh.state === "FRIGHTENED") gh.state = "NORMAL";
+          });
+        }
+      } else {
+        g.modeTimer -= dt;
+        if (g.modeTimer <= 0 && g.modeIndex < modeSchedule.length - 1) {
+          g.modeIndex += 1;
+          g.currentGhostMode = modeSchedule[g.modeIndex].mode;
+          g.modeTimer = modeSchedule[g.modeIndex].duration;
+          g.ghosts.forEach((gh) => {
+            if (gh.state === "NORMAL") {
+              gh.dir = { x: -gh.dir.x, y: -gh.dir.y, name: "REV" };
+            }
+          });
+        }
+      }
+
+      // Update Pac-Man
+      const p = g.pacman;
+      const col = Math.floor(p.x);
+      const row = Math.floor(p.y);
+      const centerX = col + 0.5;
+      const centerY = row + 0.5;
+      const distToCenter = Math.hypot(p.x - centerX, p.y - centerY);
+
+      if (p.nextDir !== DIRS.NONE && p.nextDir !== p.dir) {
+        const isReverse = p.nextDir.x === -p.dir.x && p.nextDir.y === -p.dir.y;
+        if (isReverse) {
+          p.dir = p.nextDir;
+        } else if (
+          distToCenter < 0.32 &&
+          isWalkablePac(g, col + p.nextDir.x, row + p.nextDir.y)
+        ) {
+          p.x = centerX;
+          p.y = centerY;
+          p.dir = p.nextDir;
+        }
+      }
+
+      if (p.dir !== DIRS.NONE) {
+        const nextX = p.x + p.dir.x * p.speed * dt;
+        const nextY = p.y + p.dir.y * p.speed * dt;
+        const aheadCol = Math.floor(nextX + p.dir.x * 0.45);
+        const aheadRow = Math.floor(nextY + p.dir.y * 0.45);
+        if (isWalkablePac(g, aheadCol, aheadRow)) {
+          p.x = nextX;
+          p.y = nextY;
+          p.moving = true;
         } else {
-          playSfx("blip");
+          p.x = centerX;
+          p.y = centerY;
+          p.moving = false;
+        }
+      }
+
+      if (p.x < 0) p.x += GRID_SIZE;
+      else if (p.x >= GRID_SIZE) p.x -= GRID_SIZE;
+
+      if (p.moving) {
+        p.mouthOpen += p.mouthSpeed * dt * 60;
+        if (p.mouthOpen > 0.34) {
+          p.mouthOpen = 0.34;
+          p.mouthSpeed = -Math.abs(p.mouthSpeed);
+        } else if (p.mouthOpen < 0.02) {
+          p.mouthOpen = 0.02;
+          p.mouthSpeed = Math.abs(p.mouthSpeed);
+        }
+      } else {
+        p.mouthOpen = 0.14;
+      }
+
+      // Eat pellets & Big Power Dots
+      const curCol = Math.floor(p.x);
+      const curRow = Math.floor(p.y);
+      if (curCol >= 0 && curCol < GRID_SIZE && curRow >= 0 && curRow < GRID_SIZE) {
+        const cell = g.grid[curRow][curCol];
+        if (cell === "." || cell === "O") {
+          g.grid[curRow][curCol] = " ";
+          g.pelletsRemaining -= 1;
+
+          if (cell === "O") {
+            g.bigDotsRemaining = Math.max(0, g.bigDotsRemaining - 1);
+            setHudBigDots(g.bigDotsRemaining);
+            addScore(g, 50);
+            collectCoinRef.current(`pacman-d3-bigdot-${curRow}-${curCol}`, 5);
+            playSfxRef.current("powerup");
+            g.frightenedTimer = g.frightenedDuration;
+            g.ghostCombo = 0;
+            g.ghosts.forEach((gh) => {
+              if (gh.state === "NORMAL") {
+                gh.state = "FRIGHTENED";
+                gh.dir = { x: -gh.dir.x, y: -gh.dir.y, name: "REV" };
+              }
+            });
+
+            // PAUSE GAME & SHOW 2 EXAGGERATED EVENTS (AND 3 ON THE 8TH DOT TO COVER ALL 17)!
+            const batchIdx = powerBatchRef.current % 8;
+            powerBatchRef.current += 1;
+            const pair =
+              batchIdx < 7
+                ? FEST_CONFIG.events.slice(batchIdx * 2, batchIdx * 2 + 2)
+                : FEST_CONFIG.events.slice(14, 17);
+            powerPopupOpenRef.current = true;
+            setPowerPopupEvents(pair);
+          } else {
+            addScore(g, 10);
+          }
+
+          if (g.pelletsRemaining <= 0) {
+            g.state = "LEVEL_CLEAR";
+            g.stateTimer = 2.0;
+            playSfxRef.current("powerup");
+          }
+        }
+      }
+
+      // Update Ghosts
+      for (const ghost of g.ghosts) {
+        if (ghost.state === "IN_HOUSE") {
+          ghost.releaseTimer -= dt;
+          ghost.y = 11.5 + Math.sin(g.globalTime * 6) * 0.18;
+          if (ghost.releaseTimer <= 0) {
+            ghost.state = "EXITING_HOUSE";
+            ghost.x = 10.5;
+          }
+          continue;
+        }
+        if (ghost.state === "EXITING_HOUSE") {
+          ghost.x = 10.5;
+          ghost.y -= ghost.speed * 0.85 * dt;
+          if (ghost.y <= 9.5) {
+            ghost.y = 9.5;
+            ghost.state = g.frightenedTimer > 0 ? "FRIGHTENED" : "NORMAL";
+            ghost.dir = Math.random() < 0.5 ? DIRS.LEFT : DIRS.RIGHT;
+            ghost.lastTurnTile = "10,9";
+          }
+          continue;
         }
 
-        return { r: nr, c: nc };
-      });
-    },
-    [collectCoin, hasCollectedCoin, openGhostWindow, playSfx, router]
-  );
+        const speedMult =
+          ghost.state === "EATEN" ? 1.85 : ghost.state === "FRIGHTENED" ? 0.6 : 1.0;
 
+        if (
+          ghost.state === "EATEN" &&
+          Math.hypot(ghost.x - 10.5, ghost.y - 11.5) < 0.48
+        ) {
+          ghost.x = 10.5;
+          ghost.y = 11.5;
+          ghost.state = "EXITING_HOUSE";
+          ghost.lastTurnTile = "";
+          continue;
+        }
+
+        ghost.x += ghost.dir.x * ghost.speed * speedMult * dt;
+        ghost.y += ghost.dir.y * ghost.speed * speedMult * dt;
+
+        if (ghost.x < 0) {
+          ghost.x += GRID_SIZE;
+          ghost.lastTurnTile = "";
+        } else if (ghost.x >= GRID_SIZE) {
+          ghost.x -= GRID_SIZE;
+          ghost.lastTurnTile = "";
+        }
+
+        const gc = Math.floor(ghost.x);
+        const gr = Math.floor(ghost.y);
+        const gcx = gc + 0.5;
+        const gcy = gr + 0.5;
+        const tileKey = `${gc},${gr}`;
+        const dist = Math.hypot(ghost.x - gcx, ghost.y - gcy);
+        const nc = Math.floor(ghost.x + ghost.dir.x * 0.48);
+        const nr = Math.floor(ghost.y + ghost.dir.y * 0.48);
+        const blocked = !isWalkableGhost(g, nc, nr, ghost);
+
+        if ((dist < 0.22 && ghost.lastTurnTile !== tileKey) || blocked) {
+          ghost.x = gcx;
+          ghost.y = gcy;
+          ghost.lastTurnTile = tileKey;
+
+          const possible = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT].filter((d) => {
+            if (d.x === -ghost.dir.x && d.y === -ghost.dir.y) return false;
+            return isWalkableGhost(g, gc + d.x, gr + d.y, ghost);
+          });
+
+          if (possible.length === 0) {
+            ghost.dir = { x: -ghost.dir.x, y: -ghost.dir.y, name: "REV" };
+          } else if (possible.length === 1) {
+            ghost.dir = possible[0];
+          } else {
+            let target = ghost.scatterTarget;
+            if (ghost.state === "EATEN") target = { x: 10.5, y: 11.5 };
+            else if (ghost.state === "FRIGHTENED") {
+              target = {
+                x: Math.floor(Math.random() * GRID_SIZE),
+                y: Math.floor(Math.random() * GRID_SIZE),
+              };
+            } else if (g.currentGhostMode === "CHASE") {
+              if (ghost.id === "blinky") target = { x: p.x, y: p.y };
+              else if (ghost.id === "pinky") {
+                target = { x: p.x + p.dir.x * 4, y: p.y + p.dir.y * 4 };
+              } else if (ghost.id === "inky") {
+                target = { x: p.x + p.dir.x * 2, y: p.y + p.dir.y * 2 };
+              } else {
+                const cd = Math.hypot(ghost.x - p.x, ghost.y - p.y);
+                target = cd > 6 ? { x: p.x, y: p.y } : ghost.scatterTarget;
+              }
+            }
+
+            let bestDir = possible[0];
+            let bestDist = Infinity;
+            for (const d of possible) {
+              const td = Math.hypot(
+                gc + d.x + 0.5 - target.x,
+                gr + d.y + 0.5 - target.y
+              );
+              if (td < bestDist) {
+                bestDist = td;
+                bestDir = d;
+              }
+            }
+            ghost.dir = bestDir;
+          }
+        }
+      }
+
+      // Collisions
+      for (const ghost of g.ghosts) {
+        if (
+          ghost.state === "IN_HOUSE" ||
+          ghost.state === "EXITING_HOUSE" ||
+          ghost.state === "EATEN"
+        ) {
+          continue;
+        }
+        if (Math.hypot(p.x - ghost.x, p.y - ghost.y) < 0.62) {
+          if (ghost.state === "FRIGHTENED") {
+            ghost.state = "EATEN";
+            g.ghostCombo += 1;
+            const bonus = 200 * Math.pow(2, g.ghostCombo - 1);
+            addScore(g, bonus);
+            discoverGhostRef.current(ghost.id);
+            playSfxRef.current("coin");
+            g.floatingScores.push({
+              x: ghost.x,
+              y: ghost.y,
+              text: String(bonus),
+              timer: 1.0,
+              color: "#00ffff",
+            });
+          } else {
+            g.state = "DYING";
+            g.pacman.deathProgress = 0;
+            playSfxRef.current("gameover");
+            return;
+          }
+        }
+      }
+    };
+
+    const draw = () => {
+      const canvas = canvasRef.current;
+      const g = gameRef.current;
+      if (!canvas || !g) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const ts = g.tileSize;
+      const size = ts * GRID_SIZE;
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, size, size);
+
+      const flashClear =
+        g.state === "LEVEL_CLEAR" && Math.floor(g.globalTime * 8) % 2 === 0;
+      ctx.drawImage(flashClear ? flashWallCanvas : normalWallCanvas, 0, 0);
+
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const cell = g.grid[r][c];
+          if (cell === ".") {
+            ctx.fillStyle = "#ffb897";
+            ctx.beginPath();
+            ctx.arc((c + 0.5) * ts, (r + 0.5) * ts, Math.max(1.8, ts * 0.11), 0, Math.PI * 2);
+            ctx.fill();
+            continue;
+          }
+          if (cell === "O") {
+            if (Math.floor(g.globalTime * 5) % 2 === 0 || g.state === "READY") {
+              ctx.fillStyle = "#ffb897";
+              ctx.beginPath();
+              ctx.arc((c + 0.5) * ts, (r + 0.5) * ts, Math.max(4.5, ts * 0.29), 0, Math.PI * 2);
+              ctx.fill();
+            }
+            continue;
+          }
+          if (cell === "=") {
+            ctx.fillStyle = "#ffb8ff";
+            ctx.fillRect(c * ts, (r + 0.4) * ts, ts, ts * 0.2);
+          }
+        }
+      }
+
+      // Pac-Man
+      const p = g.pacman;
+      const px = p.x * ts;
+      const py = p.y * ts;
+      const pr = ts * 0.44;
+      ctx.fillStyle = "#ffff00";
+      ctx.beginPath();
+      if (g.state === "DYING") {
+        const ang = Math.min(Math.PI, p.deathProgress * Math.PI);
+        ctx.moveTo(px, py);
+        ctx.arc(px, py, pr, -Math.PI / 2 + ang, Math.PI * 1.5 - ang);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        let baseAngle = 0;
+        if (p.dir === DIRS.DOWN) baseAngle = Math.PI / 2;
+        else if (p.dir === DIRS.LEFT) baseAngle = Math.PI;
+        else if (p.dir === DIRS.UP) baseAngle = -Math.PI / 2;
+        const mouth = p.mouthOpen * Math.PI;
+        ctx.moveTo(px, py);
+        ctx.arc(px, py, pr, baseAngle + mouth, baseAngle + Math.PI * 2 - mouth);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Ghosts
+      if (g.state !== "DYING") {
+        for (const gh of g.ghosts) {
+          const cx = gh.x * ts;
+          const cy = gh.y * ts;
+          const r = ts * 0.44;
+          if (gh.state !== "EATEN") {
+            let bodyColor = gh.color;
+            if (gh.state === "FRIGHTENED") {
+              const flashing =
+                g.frightenedTimer < 2.2 && Math.floor(g.globalTime * 8) % 2 === 0;
+              bodyColor = flashing ? "#ffffff" : "#2121ff";
+            }
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.arc(cx, cy - r * 0.1, r, Math.PI, 0, false);
+            ctx.lineTo(cx + r, cy + r * 0.85);
+            const wave = Math.floor(g.globalTime * 10) % 2 === 0;
+            const steps = 3;
+            const stepW = (r * 2) / steps;
+            for (let i = 0; i < steps; i++) {
+              const x1 = cx + r - i * stepW;
+              ctx.lineTo(x1 - stepW / 2, cy + r * (wave ? 0.55 : 0.85));
+              ctx.lineTo(x1 - stepW, cy + r * (wave ? 0.85 : 0.55));
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            if (gh.state === "FRIGHTENED") {
+              ctx.fillStyle =
+                g.frightenedTimer < 2.2 && Math.floor(g.globalTime * 8) % 2 === 0
+                  ? "#ff0000"
+                  : "#ffb897";
+              ctx.fillRect(cx - r * 0.42, cy - r * 0.25, r * 0.22, r * 0.22);
+              ctx.fillRect(cx + r * 0.2, cy - r * 0.25, r * 0.22, r * 0.22);
+              continue;
+            }
+          }
+          const lookX = gh.dir.x * r * 0.18;
+          const lookY = gh.dir.y * r * 0.18;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(
+            cx - r * 0.34 + lookX * 0.5,
+            cy - r * 0.15 + lookY * 0.5,
+            r * 0.26,
+            r * 0.34,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.ellipse(
+            cx + r * 0.34 + lookX * 0.5,
+            cy - r * 0.15 + lookY * 0.5,
+            r * 0.26,
+            r * 0.34,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.fillStyle = "#0022cc";
+          ctx.beginPath();
+          ctx.arc(cx - r * 0.34 + lookX, cy - r * 0.15 + lookY, r * 0.14, 0, Math.PI * 2);
+          ctx.arc(cx + r * 0.34 + lookX, cy - r * 0.15 + lookY, r * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Floating Scores & Status Text
+      for (const fs of g.floatingScores) {
+        ctx.fillStyle = fs.color;
+        ctx.font = `${Math.max(8, Math.floor(ts * 0.36))}px "Press Start 2P", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(fs.text, fs.x * ts, fs.y * ts);
+      }
+
+      ctx.textAlign = "center";
+      if (g.state === "READY") {
+        ctx.fillStyle = "#ffff00";
+        ctx.font = `${Math.max(10, Math.floor(ts * 0.46))}px "Press Start 2P", monospace`;
+        ctx.fillText("READY!", size / 2, ts * 13.7);
+      } else if (g.state === "GAME_OVER") {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+        ctx.fillRect(ts * 3, ts * 11.8, ts * 15, ts * 5.4);
+        ctx.strokeStyle = "#ff0000";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ts * 3, ts * 11.8, ts * 15, ts * 5.4);
+        ctx.fillStyle = "#ff0000";
+        ctx.font = `${Math.max(11, Math.floor(ts * 0.52))}px "Press Start 2P", monospace`;
+        ctx.fillText("GAME OVER", size / 2, ts * 14.1);
+        ctx.fillStyle = "#ffff00";
+        ctx.font = `${Math.max(8, Math.floor(ts * 0.32))}px "Press Start 2P", monospace`;
+        ctx.fillText("PRESS RESET / TAP", size / 2, ts * 15.8);
+      } else if (g.paused) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+        ctx.fillRect(ts * 4, ts * 12.2, ts * 13, ts * 4.6);
+        ctx.fillStyle = "#00ffff";
+        ctx.font = `${Math.max(10, Math.floor(ts * 0.48))}px "Press Start 2P", monospace`;
+        ctx.fillText("PAUSED", size / 2, ts * 14.3);
+      }
+    };
+
+    const loop = (ts: number) => {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min((ts - lastTime) / 1000, 0.05);
+      lastTime = ts;
+
+      const g = gameRef.current;
+      if (g && gameStartedRef.current && !g.paused && !powerPopupOpenRef.current) {
+        g.globalTime += dt;
+        update(dt);
+      }
+      draw();
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  // Keyboard & Touch Swipe Controls (Any movement dismisses Power-Dot Popup & resumes!)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (ghostModalId || selectedEvent || craftEvent) return;
+      if (selectedEvent || craftEvent) return;
 
-      if (e.key === "ArrowUp") {
+      const key = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
         e.preventDefault();
-        movePacman(-1, 0, "up");
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        movePacman(1, 0, "down");
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        movePacman(0, -1, "left");
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        movePacman(0, 1, "right");
+      }
+
+      if (key === "arrowup" || key === "w") setDirection(DIRS.UP);
+      else if (key === "arrowdown" || key === "s") setDirection(DIRS.DOWN);
+      else if (key === "arrowleft" || key === "a") setDirection(DIRS.LEFT);
+      else if (key === "arrowright" || key === "d") setDirection(DIRS.RIGHT);
+      else if (powerPopupOpenRef.current) {
+        dismissPowerPopupAndResume();
       }
     };
+
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [movePacman, ghostModalId, selectedEvent, craftEvent]);
+  }, [selectedEvent, craftEvent, setDirection, dismissPowerPopupAndResume]);
 
-  const modalGhost = useMemo(
-    () => GHOST_CATEGORIES.find((g) => g.id === ghostModalId) ?? null,
-    [ghostModalId]
-  );
-
-  // Lock background page scroll whenever any event modal is open
-  useEffect(() => {
-    const anyModalOpen = Boolean(ghostModalId || selectedEvent || craftEvent);
-    if (anyModalOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
+  // Touch swipe on canvas wrapper
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length > 0) {
+      touchStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
     }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [ghostModalId, selectedEvent, craftEvent]);
-
-  const directoryEvents = useMemo(() => {
-    return FEST_CONFIG.events.filter((ev) => {
-      const matchesGroup =
-        filterMode === "ALL" ||
-        GHOST_CATEGORIES.find((g) => g.id === filterMode)?.eventIds.includes(ev.id);
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        ev.title.toLowerCase().includes(q) ||
-        ev.subtitle.toLowerCase().includes(q) ||
-        ev.category.toLowerCase().includes(q) ||
-        ev.description.toLowerCase().includes(q);
-      return matchesGroup && matchesSearch;
-    });
-  }, [filterMode, searchQuery]);
-
-  const handleCtaClick = (event: EventItem) => {
-    if (event.stateRounds && event.stateRounds.length > 0) {
-      playSfx("powerup");
-      setCraftEvent(event);
-    } else if (event.unstopLink) {
-      playSfx("coin");
-      window.open(event.unstopLink, "_blank", "noopener,noreferrer");
-    } else {
-      playSfx("blip");
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.touches.length === 0) return;
+    const dx = e.touches[0].clientX - touchStartRef.current.x;
+    const dy = e.touches[0].clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > 18 || Math.abs(dy) > 18) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        setDirection(dx > 0 ? DIRS.RIGHT : DIRS.LEFT);
+      } else {
+        setDirection(dy > 0 ? DIRS.DOWN : DIRS.UP);
+      }
+      touchStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
     }
   };
 
-  const pacRotation =
-    pacDir === "right"
-      ? "rotate(0deg)"
-      : pacDir === "down"
-      ? "rotate(90deg)"
-      : pacDir === "left"
-      ? "rotate(180deg)"
-      : "rotate(270deg)";
+  const togglePause = () => {
+    const g = gameRef.current;
+    if (!g) return;
+    g.paused = !g.paused;
+    setUserPaused(g.paused);
+    playSfx("blip");
+  };
 
-  return (
-    <div className="min-h-screen bg-[#04071a] text-white pt-20 pb-20 px-3 sm:px-6">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-black border-2 border-[#2563eb] text-[#ffe600] font-pixel text-[10px] tracking-wider mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>WORLD 02 // PAC-MAZE EVENT ARENA</span>
+  const handleCtaClick = useCallback(
+    (event: EventItem) => {
+      if (event.stateRounds && event.stateRounds.length > 0) {
+        playSfx("powerup");
+        setCraftEvent(event);
+      } else if (event.unstopLink) {
+        playSfx("coin");
+        window.open(event.unstopLink, "_blank", "noopener,noreferrer");
+      } else {
+        playSfx("blip");
+      }
+    },
+    [playSfx]
+  );
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return FEST_CONFIG.events.filter((ev) => {
+      if (selectedCategory !== "ALL" && ev.category !== selectedCategory) return false;
+      if (onlySaved && !state.savedEventIds.includes(ev.id)) return false;
+      if (!q) return true;
+      return (
+        ev.title.toLowerCase().includes(q) ||
+        ev.category.toLowerCase().includes(q) ||
+        ev.subtitle.toLowerCase().includes(q)
+      );
+    });
+  }, [searchQuery, selectedCategory, onlySaved, state.savedEventIds]);
+
+  // Layout around the centered Pac-Man cabinet:
+  // Top Row (4 events) -> Middle Left (3) + Center Game + Middle Right (3) -> Bottom Row (4) + Centered Final Row (3)
+  const topRowEvents = filteredEvents.slice(0, 4);
+  const leftEvents = filteredEvents.slice(4, 7);
+  const rightEvents = filteredEvents.slice(7, 10);
+  const bottomRow4 = filteredEvents.slice(10, 14);
+  const bottomRow3 = filteredEvents.slice(14);
+
+  const renderPacManCard = useCallback(
+    (ev: EventItem, idx: number) => {
+    const hype = EXAGGERATED_EVENT_LINES[ev.id];
+    const accent = CATEGORY_GHOST_COLORS[ev.category] ?? "#ffff00";
+    const isSaved = state.savedEventIds.includes(ev.id);
+
+    return (
+      <div
+        key={ev.id}
+        className="group relative bg-[#020312]/95 border-2 border-[#2121ff] hover:border-[#ffff00] p-3.5 shadow-[0_0_18px_rgba(33,33,255,0.28),inset_0_0_12px_rgba(33,33,255,0.16)] hover:shadow-[0_0_26px_rgba(255,255,0,0.4)] transition-all flex flex-col justify-between overflow-hidden"
+      >
+        {/* Classic Pac-Man Header + Animated Ghost */}
+        <div>
+          <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#2121ff]/50">
+            <div className="flex items-center gap-1.5">
+              <div className={state.reducedMotion ? "" : "animate-bounce"}>
+                <MiniGhostBadge color={accent} />
+              </div>
+              <span
+                className="font-pixel text-[8px] tracking-wider truncate"
+                style={{ color: accent }}
+              >
+                {ev.category.toUpperCase()}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#ffff00] animate-ping" />
+            </div>
           </div>
-          <h1 className="font-pac text-3xl sm:text-5xl text-[#ffe600] tracking-wider mb-2">
-            EVENTS MAZE
-          </h1>
-          <p className="font-vt323 text-xl text-blue-200">
-            Move Pac-Man (or click any Ghost) to open its event window. Move into the bottom <span className="text-[#39ff14]">EXIT TUNNEL</span> to warp to About!
+
+          <h3 className="font-pixel text-[10px] sm:text-xs text-[#ffff00] mb-1 leading-snug">
+            {ev.title}
+          </h3>
+          <p className="font-pixel text-[7px] text-[#00ffff] mb-1.5">
+            {ev.subtitle}
+          </p>
+          <p className="font-vt323 text-base text-[#ffb897] leading-tight mb-2 line-clamp-2">
+            {hype?.shortDesc ?? ev.description}
           </p>
         </div>
 
-        {/* Full-Width Pac-Man Maze */}
-        <div className="bg-[#020410] border-4 border-[#2563eb] p-3 sm:p-6 shadow-[0_0_35px_rgba(37,99,235,0.35)] mb-12">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <span className="font-pixel text-[10px] text-[#ffe600]">
-              GHOSTS DISCOVERED: {state.discoveredGhosts.length} / 4
-            </span>
-            <span className="font-vt323 text-lg text-blue-300">
-              Arrow Keys or D-Pad to move • Reach or click a Ghost to view its events
-            </span>
+        {/* Continuous Pac-Man Chomp Track */}
+        <div className="relative h-4 my-1.5 bg-black/70 border-y border-[#2121ff]/40 overflow-hidden flex items-center justify-around px-2">
+          <span className="w-1 h-1 rounded-full bg-[#ffb897]/60" />
+          <span className="w-1 h-1 rounded-full bg-[#ffb897]/60" />
+          <span className="w-1 h-1 rounded-full bg-[#ffb897]/60" />
+          <span className="w-1 h-1 rounded-full bg-[#ffb897]/60" />
+          {!state.reducedMotion && (
+            <div
+              className="absolute left-0 top-1/2 w-3 h-3"
+              style={{
+                animation: `pacChompSlide ${4.2 + (idx % 3) * 0.8}s linear infinite`,
+              }}
+            >
+              <svg viewBox="0 0 16 16" className="w-full h-full">
+                <path d="M8 8 L15 3 A8 8 0 1 0 15 13 Z" fill="#ffff00" />
+              </svg>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 pt-1.5">
+          {ev.stateRounds?.length || ev.unstopLink ? (
+            <button
+              type="button"
+              onClick={() => handleCtaClick(ev)}
+              className="flex-1 py-1.5 bg-[#ffff00] hover:bg-[#fde047] text-black font-pixel text-[8px] font-bold border border-white cursor-pointer"
+            >
+              PLAY / REGISTER
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelectedEvent(ev)}
+              className="flex-1 py-1.5 bg-[#0a0e36] border border-[#2121ff] text-[#ffb897] font-pixel text-[8px] cursor-pointer"
+            >
+              COMING SOON
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              playSfx("blip");
+              setSelectedEvent(ev);
+            }}
+            className="px-2 py-1.5 bg-black border border-[#00ffff]/50 hover:border-[#00ffff] text-[#00ffff] font-pixel text-[8px] cursor-pointer"
+          >
+            INFO
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleSavedEvent(ev.id)}
+            className={`p-1.5 border cursor-pointer ${
+              isSaved
+                ? "bg-[#39ff14]/20 border-[#39ff14] text-[#39ff14]"
+                : "bg-black border-[#2121ff] text-zinc-300 hover:border-[#ffff00]"
+            }`}
+            aria-label="Bookmark event"
+          >
+            <Bookmark className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+    );
+    },
+    [handleCtaClick, playSfx, state.reducedMotion, state.savedEventIds, toggleSavedEvent]
+  );
+
+  const topRowCards = useMemo(
+    () => topRowEvents.map((ev, idx) => renderPacManCard(ev, idx)),
+    [topRowEvents, renderPacManCard]
+  );
+  const leftCards = useMemo(
+    () => leftEvents.map((ev, idx) => renderPacManCard(ev, idx + 4)),
+    [leftEvents, renderPacManCard]
+  );
+  const rightCards = useMemo(
+    () => rightEvents.map((ev, idx) => renderPacManCard(ev, idx + 7)),
+    [rightEvents, renderPacManCard]
+  );
+  const bottomRow4Cards = useMemo(
+    () => bottomRow4.map((ev, idx) => renderPacManCard(ev, idx + 10)),
+    [bottomRow4, renderPacManCard]
+  );
+  const bottomRow3Cards = useMemo(
+    () => bottomRow3.map((ev, idx) => renderPacManCard(ev, idx + 14)),
+    [bottomRow3, renderPacManCard]
+  );
+
+  return (
+    <div className="min-h-screen bg-transparent text-white pt-20 pb-20 px-3 sm:px-6">
+      <div className="max-w-[1440px] mx-auto">
+        {/* Pac-Man Arcade Marquee + Search */}
+        <div className="text-center max-w-3xl mx-auto mb-5">
+          <h1 className="font-pac text-2xl sm:text-4xl text-[#ffff00] tracking-wider mb-1.5 drop-shadow-[0_0_12px_rgba(255,255,0,0.45)]">
+            D³ FEST EVENTS
+          </h1>
+          <p className="font-vt323 text-xl text-[#ffb897] mb-3">
+            Eat the <span className="text-[#ffff00]">8 Blinking Big Dots</span> inside the <span className="text-[#00ffff]">D3 FEST</span> maze to pause &amp; reveal exaggerated 2-event spotlights!
+          </p>
+          <div className="relative w-full max-w-xs mx-auto">
+            <Search className="w-3.5 h-3.5 text-[#ffff00] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search all 17 events..."
+              className="w-full bg-black/90 border-2 border-[#2121ff] focus:border-[#ffff00] pl-8 pr-3 py-1.5 text-white font-vt323 text-lg outline-none"
+            />
+          </div>
+        </div>
+
+        {/* CATEGORY & MY QUESTS FILTER BAR */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: "ALL", value: "ALL", color: "#ffff00" },
+              { label: "CEREMONIES", value: "Ceremonies", color: "#ffb8ff" },
+              { label: "WORKSHOPS & TECH TALK", value: "Workshops & Tech Talk", color: "#ffb852" },
+              { label: "TECH EVENTS", value: "Tech events", color: "#00ffff" },
+              { label: "ROBOTICS (TARS)", value: "Robotics (Tars) events", color: "#ff0000" },
+            ].map((cat) => {
+              const active = selectedCategory === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => {
+                    playSfx("blip");
+                    setSelectedCategory(cat.value);
+                  }}
+                  style={
+                    active
+                      ? { backgroundColor: cat.color, color: "#000", borderColor: "#fff" }
+                      : { borderColor: `${cat.color}66`, color: cat.color }
+                  }
+                  className="px-2.5 py-1.5 bg-black border font-pixel text-[8px] font-bold cursor-pointer transition-colors"
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div
-            className="grid mx-auto bg-[#020410] border-2 border-[#1d4ed8] p-1.5 relative"
-            style={{
-              gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
-              maxWidth: "820px",
-            }}
-          >
-            {MAZE_GRID.map((rowStr, r) =>
-              rowStr.split("").map((cell, c) => {
-                const isWall = cell === "#";
-                const isExit = cell === "E";
-                const isPac = pacPos.r === r && pacPos.c === c;
-                const ghost = GHOST_CATEGORIES.find(
-                  (g) => g.pos.r === r && g.pos.c === c
-                );
-                const coin = MAZE_COINS.find((m) => m.r === r && m.c === c);
-                const coinAvailable = coin && !hasCollectedCoin(coin.id);
-                const isEaten = eatenDots.includes(`${r}-${c}`);
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => playSfx("blip")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-black border border-[#00ffff]/60 hover:border-[#00ffff] text-[#00ffff] font-pixel text-[8px] font-bold"
+            >
+              <span>BROCHURE</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx("blip");
+                setOnlySaved((v) => !v);
+              }}
+              className={`px-3 py-1.5 font-pixel text-[8px] font-bold border cursor-pointer ${
+                onlySaved
+                  ? "bg-[#39ff14] text-black border-white"
+                  : "bg-black text-[#39ff14] border-[#39ff14]/60 hover:border-[#39ff14]"
+              }`}
+            >
+              MY QUESTS ({state.savedEventIds.length})
+            </button>
+          </div>
+        </div>
 
+        <div className="flex flex-col">
+          {/* ONE ROW OF EVENTS DIRECTLY ABOVE THE GAME (Below game on mobile) */}
+          {topRowEvents.length > 0 && (
+            <div className="order-2 xl:order-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              {topRowCards}
+            </div>
+          )}
+
+          {/* MIDDLE ROW: LEFT EVENTS + STRETCHED CENTERED 1980 PAC-MAN D3 GAME + RIGHT EVENTS */}
+          <div className="order-1 xl:order-2 grid grid-cols-1 xl:grid-cols-12 gap-4 items-center mb-6">
+          {/* Left Column (3 Events) */}
+          <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 order-2 xl:order-1">
+            {leftCards}
+          </div>
+
+          {/* CENTER: EXACT pac_man_game.html 1:1 CABINET (Stretched to fill column & fit one screen) */}
+          <div className="xl:col-span-6 order-1 xl:order-2 flex flex-col items-center w-full">
+            <div className="w-full flex flex-col items-center gap-2 bg-black/90 border-4 border-[#2121ff] p-3 sm:p-4 rounded-xl shadow-[0_0_50px_rgba(33,33,255,0.45)]">
+              {/* Top Arcade Scoreboard */}
+              <div className="w-full flex items-center justify-between px-1 font-pixel text-[10px] sm:text-xs">
+                <div>
+                  <p className="text-white animate-pulse">1UP</p>
+                  <p className="text-white">{hudScore === 0 ? "00" : hudScore}</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-[#ff0000]">HIGH SCORE</p>
+                  <p className="text-white">{hudHighScore}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[#00ffff]">BIG DOTS</p>
+                  <p className="text-[#ffb897]">{hudBigDots}/8</p>
+                </div>
+              </div>
+
+              {/* Stretched Game Screen (Fills column width & fits within one screen) */}
+              <div
+                ref={wrapperRef}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onClick={() => {
+                  if (powerPopupOpenRef.current) dismissPowerPopupAndResume();
+                }}
+                className={`relative w-full aspect-square xl:aspect-auto xl:h-[clamp(380px,62vh,560px)] max-h-[62vh] bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden ${
+                  gameStarted ? "touch-none" : "touch-pan-y"
+                }`}
+              >
+                <canvas
+                  ref={canvasRef}
+                  className="w-full h-full block"
+                  style={{ imageRendering: "pixelated" }}
+                />
+
+                {/* START GAME OVERLAY (Game starts ONLY when user clicks START GAME) */}
+                {!gameStarted && (
+                  <div className="absolute inset-0 z-25 bg-black/80 backdrop-blur-[1px] flex flex-col items-center justify-center p-5 text-center">
+                    <p className="font-pac text-2xl sm:text-3xl text-[#ffff00] mb-2 drop-shadow-[0_0_12px_rgba(255,255,0,0.6)]">
+                      D³ PAC-MAN
+                    </p>
+                    <p className="font-vt323 text-xl sm:text-2xl text-[#ffb897] mb-5 max-w-xs">
+                      Eat the 8 Big Power Dots to unlock wild event spotlights! Watch out for Blinky, Pinky, Inky &amp; Clyde!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={startGame}
+                      className="flex items-center gap-2 px-7 py-3.5 bg-[#ffff00] hover:bg-[#fde047] text-black font-pixel text-xs sm:text-sm font-bold border-4 border-white shadow-[0_0_25px_rgba(255,255,0,0.6)] cursor-pointer active:translate-y-0.5"
+                    >
+                      <Play className="w-4 h-4 fill-black" />
+                      START GAME
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Status Bar: Lives, Cherry, Pause, Reset */}
+              <div className="w-full flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.max(0, hudLives) }).map((_, i) => (
+                      <svg key={i} width={16} height={16} viewBox="0 0 24 24">
+                        <path
+                          d="M12 2 A10 10 0 1 0 20.5 17.2 L12 12 L20.5 6.8 A10 10 0 0 0 12 2 Z"
+                          fill="#ffff00"
+                        />
+                      </svg>
+                    ))}
+                  </div>
+                  <span className="font-pixel text-[8px] text-[#ffb852]">
+                    🍒 LVL {hudLevel}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={togglePause}
+                    className="flex items-center gap-1 px-2.5 py-1.5 bg-[#12123b] border-2 border-[#4848ff] hover:border-[#ffff00] font-pixel text-[8px] cursor-pointer"
+                  >
+                    {userPaused ? (
+                      <Play className="w-3 h-3" />
+                    ) : (
+                      <Pause className="w-3 h-3" />
+                    )}
+                    {userPaused ? "RESUME" : "PAUSE"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetFullGame}
+                    className="flex items-center gap-1 px-2.5 py-1.5 bg-[#12123b] border-2 border-[#4848ff] hover:border-[#ffff00] font-pixel text-[8px] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> RESET
+                  </button>
+                </div>
+              </div>
+
+              {/* Touch / Click D-Pad */}
+              <div className="grid grid-cols-3 gap-1 w-28 sm:hidden">
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setDirection(DIRS.UP)}
+                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
+                >
+                  ▲
+                </button>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setDirection(DIRS.LEFT)}
+                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
+                >
+                  ◀
+                </button>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setDirection(DIRS.RIGHT)}
+                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
+                >
+                  ▶
+                </button>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setDirection(DIRS.DOWN)}
+                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
+                >
+                  ▼
+                </button>
+                <div />
+              </div>
+              <p className="font-pixel text-[7px] text-zinc-400 text-center">
+                ARROWS / WASD / SWIPE TO PLAY
+              </p>
+            </div>
+          </div>
+
+          {/* Right Column (3 Events) */}
+          <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 order-3">
+            {rightCards}
+          </div>
+        </div>
+        </div>
+
+        {/* BOTTOM EVENTS: 4-CARD ROW + CENTER-ALIGNED FINAL 3 CARDS */}
+        {bottomRow4.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+            {bottomRow4Cards}
+          </div>
+        )}
+        {bottomRow3.length > 0 && (
+          <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3 mb-10">
+            {bottomRow3Cards}
+          </div>
+        )}
+
+        {/* Next Section Button -> About D³ */}
+        <div className="flex justify-center pt-4">
+          <Link
+            href="/about"
+            onClick={() => playSfx("powerup")}
+            className="px-7 py-4 bg-[#020312] hover:bg-[#0b1033] border-4 border-[#ffff00] text-[#ffff00] font-pixel text-xs sm:text-sm shadow-[0_0_24px_rgba(255,255,0,0.35)] transition-all"
+          >
+            NEXT: ABOUT D³ FEST →
+          </Link>
+        </div>
+      </div>
+
+      {/* CRAZY EXAGGERATED POWER-DOT SPOTLIGHT OVERLAY (Respects top navbar) */}
+      {powerPopupEvents && (
+        <div
+          onClick={() => dismissPowerPopupAndResume()}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          className="fixed inset-0 z-[92] bg-black/85 backdrop-blur-md flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4 cursor-pointer overflow-y-auto"
+        >
+          <div
+            className="w-full max-w-3xl max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] overflow-y-auto bg-[#04061f] border-4 border-[#ffff00] p-5 sm:p-7 shadow-[0_0_70px_rgba(255,255,0,0.55),0_0_120px_rgba(255,0,127,0.35)] relative"
+          >
+            {/* Electric Diagonal Stripes Accent */}
+            <div
+              className="absolute inset-x-0 top-0 h-2"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(90deg, #ffff00 0px, #ffff00 16px, #ff007f 16px, #ff007f 32px, #00ffff 32px, #00ffff 48px)",
+              }}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pt-1">
+              <div className="flex items-center gap-2">
+                <Zap className="w-5 h-5 text-[#ffff00] animate-bounce" />
+                <span className="font-pac text-lg sm:text-2xl text-[#ffff00] drop-shadow-[0_0_10px_rgba(255,255,0,0.8)]">
+                  POWER PELLET OVERDRIVE!!
+                </span>
+              </div>
+              <span className="px-2.5 py-1 bg-[#ff007f] text-white font-pixel text-[8px] border border-white animate-pulse">
+                GAME PAUSED // {powerPopupEvents.length} BOSS ARENAS
+              </span>
+            </div>
+
+            <div
+              className={`grid grid-cols-1 gap-4 mb-5 ${
+                powerPopupEvents.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"
+              }`}
+            >
+              {powerPopupEvents.map((ev, idx) => {
+                const hype = EXAGGERATED_EVENT_LINES[ev.id];
+                const col = hype?.ghostColor ?? "#ffff00";
                 return (
                   <div
-                    key={`${r}-${c}`}
-                    className={`aspect-square flex items-center justify-center relative ${
-                      isWall
-                        ? "bg-[#1d4ed8] border border-[#3b82f6]/40"
-                        : isExit
-                        ? "bg-[#052e16] border-2 border-[#39ff14]"
-                        : "bg-[#04071a]"
-                    }`}
+                    key={ev.id}
+                    className="relative bg-black border-4 p-4 flex flex-col justify-between shadow-[6px_6px_0_#000]"
+                    style={{
+                      borderColor: col,
+                      transform: idx % 2 === 0 ? "rotate(-0.6deg)" : "rotate(0.6deg)",
+                    }}
                   >
-                    {isExit && (
-                      <span className="font-pixel text-[6px] sm:text-[7px] text-[#39ff14] text-center leading-tight">
-                        EXIT
-                      </span>
-                    )}
-
-                    {!isWall && !isExit && !isPac && !ghost && coinAvailable && (
-                      <button
-                        type="button"
-                        onClick={() => collectCoin(coin.id, 5)}
-                        title="Collect +5 Coins"
-                        className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#ffe600] border border-amber-700 cursor-pointer animate-pulse"
-                        aria-label="Collect maze coin"
-                      />
-                    )}
-
-                    {!isWall &&
-                      !isExit &&
-                      !isPac &&
-                      !ghost &&
-                      !coinAvailable &&
-                      !isEaten &&
-                      (cell === "." || cell === "P") && (
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
                         <span
-                          className={
-                            cell === "P"
-                              ? "w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#fde047]"
-                              : "w-1.5 h-1.5 rounded-full bg-amber-200/70"
-                          }
-                        />
-                      )}
-
-                    {ghost && (
-                      <button
-                        type="button"
-                        onClick={() => openGhostWindow(ghost.id)}
-                        title={`${ghost.name}: ${ghost.categoryTitle}`}
-                        className="relative flex flex-col items-center justify-center cursor-pointer focus:outline-none hover:scale-110 transition-transform z-20"
-                        aria-label={`Open ${ghost.categoryTitle}`}
-                      >
-                        <span
-                          className="absolute -top-5 sm:-top-6 whitespace-nowrap px-1.5 py-0.5 bg-black/95 border font-pixel text-[6px] sm:text-[7px] pointer-events-none shadow-md"
-                          style={{ borderColor: ghost.color, color: ghost.color }}
+                          className="px-2 py-0.5 font-pixel text-[8px] text-black font-bold"
+                          style={{ backgroundColor: col }}
                         >
-                          {ghost.shortLabel}
+                          {ev.level} BOSS
                         </span>
-                        <PixelGhost
-                          color={ghost.color}
-                          active={ghostModalId === ghost.id}
-                        />
-                      </button>
-                    )}
-
-                    {isPac && (
-                      <div
-                        className="w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-100 z-30"
-                        style={{ transform: pacRotation }}
-                        aria-label="Pac-Man"
-                      >
-                        <svg viewBox="0 0 16 16" className="w-full h-full">
-                          <path
-                            d="M8 8 L15 3 A8 8 0 1 0 15 13 Z"
-                            fill="#ffe600"
-                          />
-                        </svg>
+                        <MiniGhostBadge color={col} />
                       </div>
-                    )}
+                      <h3 className="font-pixel text-xs sm:text-sm text-white mb-1.5">
+                        {ev.title}
+                      </h3>
+                      <p
+                        className="font-pac text-base sm:text-lg leading-snug mb-2"
+                        style={{ color: col }}
+                      >
+                        {hype?.line ?? ev.subtitle}
+                      </p>
+                    </div>
+                    <p className="font-vt323 text-xl text-zinc-100 leading-tight border-t border-white/15 pt-2">
+                      {hype?.shortDesc ?? ev.description}
+                    </p>
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
 
-          {/* Controls & Ghost Quick Select */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 max-w-[820px] mx-auto">
-            <div className="grid grid-cols-3 gap-1 w-32">
-              <div />
+            <div className="text-center bg-[#0b1033] border-2 border-[#39ff14] py-2.5 px-4">
+              <p className="font-pixel text-[9px] sm:text-[10px] text-[#39ff14] animate-pulse">
+                ▶ PRESS ANY ARROW KEY / SWIPE / CLICK ANYWHERE TO RESUME CHASE!
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Craft N Code State Qualifier Modal — Pac-Man Maze Theme (Respects top navbar) */}
+      {craftEvent && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4 bg-black/90 backdrop-blur-md"
+          onClick={() => setCraftEvent(null)}
+        >
+          <div
+            className="w-full max-w-xl bg-[#020312] border-4 border-[#2121ff] p-5 sm:p-6 max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] overflow-y-auto shadow-[0_0_55px_rgba(33,33,255,0.55),inset_0_0_24px_rgba(33,33,255,0.2)] relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Pac-Man Pellet Strip */}
+            <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b-2 border-[#2121ff]">
+              <div className="flex items-center gap-2">
+                <MiniGhostBadge color="#00ffff" />
+                <div>
+                  <p className="font-pac text-base sm:text-lg text-[#ffff00] tracking-wider">
+                    WARP TUNNEL SELECT
+                  </p>
+                  <p className="font-pixel text-[8px] text-[#00ffff]">
+                    CRAFT N CODE &apos;26 {"//"} STATE QUALIFIERS
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => movePacman(-1, 0, "up")}
-                className="p-2 bg-[#1d4ed8] border border-blue-300 text-white flex justify-center cursor-pointer active:scale-95"
-                aria-label="Move Up"
+                onClick={() => setCraftEvent(null)}
+                className="p-1.5 bg-black border-2 border-[#ff0000] hover:bg-[#ff0000]/20 text-[#ff0000] cursor-pointer"
+                aria-label="Close qualifier modal"
               >
-                <ArrowUp className="w-4 h-4" />
-              </button>
-              <div />
-              <button
-                type="button"
-                onClick={() => movePacman(0, -1, "left")}
-                className="p-2 bg-[#1d4ed8] border border-blue-300 text-white flex justify-center cursor-pointer active:scale-95"
-                aria-label="Move Left"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => movePacman(1, 0, "down")}
-                className="p-2 bg-[#1d4ed8] border border-blue-300 text-white flex justify-center cursor-pointer active:scale-95"
-                aria-label="Move Down"
-              >
-                <ArrowDown className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => movePacman(0, 1, "right")}
-                className="p-2 bg-[#1d4ed8] border border-blue-300 text-white flex justify-center cursor-pointer active:scale-95"
-                aria-label="Move Right"
-              >
-                <ArrowRight className="w-4 h-4" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {GHOST_CATEGORIES.map((g) => {
-                const found = state.discoveredGhosts.includes(g.id);
+            <div className="flex items-center gap-2 mb-4 bg-black border border-[#2121ff]/70 px-3 py-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#ffff00] animate-ping shrink-0" />
+              <p className="font-vt323 text-xl text-[#ffb897]">
+                READY! Choose your regional Unstop qualifier maze:
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {craftEvent.stateRounds?.map((sr, idx) => {
+                const ghostCols = ["#ff0000", "#ffb8ff", "#00ffff", "#ffb852"];
+                const col = ghostCols[idx % ghostCols.length];
                 return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => openGhostWindow(g.id)}
-                    className="px-3 py-1.5 border-2 bg-black/75 hover:bg-white/10 font-pixel text-[8px] flex items-center gap-1.5 cursor-pointer"
-                    style={{ borderColor: g.color, color: g.color }}
+                  <a
+                    key={sr.state}
+                    href={sr.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => playSfx("coin")}
+                    className="group p-3 bg-black border-2 border-[#2121ff] hover:border-[#ffff00] flex items-center justify-between font-pixel text-[9px] text-white shadow-[0_0_12px_rgba(33,33,255,0.25)] transition-colors"
                   >
-                    <span>{g.shortLabel}</span>
-                    {found && <CheckCircle2 className="w-3 h-3 text-[#39ff14]" />}
-                  </button>
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: col }}
+                      />
+                      <span className="group-hover:text-[#ffff00] transition-colors">
+                        {sr.state}
+                      </span>
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 text-[#00ffff] group-hover:text-[#ffff00]" />
+                  </a>
                 );
               })}
             </div>
           </div>
         </div>
+      )}
 
-        {/* Conventional Event Directory (No Gameplay Required) */}
-        <section id="events-directory" className="border-t-2 border-[#2563eb]/50 pt-10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-            <div>
-              <h2 className="font-pixel text-xl sm:text-2xl text-white">
-                ALL 17 FEST <span className="text-[#ffe600]">EVENTS</span>
-              </h2>
-              <p className="font-vt323 text-lg text-blue-200">
-                Browse, filter, and register directly • Total Fest Prize Pool: 1.9L+
-              </p>
-            </div>
-
-            <div className="relative w-full md:w-72">
-              <Search className="w-4 h-4 text-[#ffe600] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search events..."
-                className="w-full bg-black border-2 border-[#2563eb] focus:border-[#ffe600] pl-9 pr-3 py-1.5 text-white font-vt323 text-lg outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                playSfx("blip");
-                setFilterMode("ALL");
-              }}
-              className={`px-3 py-1.5 font-pixel text-[9px] border-2 cursor-pointer ${
-                filterMode === "ALL"
-                  ? "bg-[#ffe600] text-black border-white font-bold"
-                  : "bg-black/70 text-zinc-300 border-white/20 hover:border-white"
-              }`}
-            >
-              ALL EVENTS (17)
-            </button>
-            {GHOST_CATEGORIES.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => {
-                  discoverGhost(g.id);
-                  setFilterMode(g.id);
-                  playSfx("blip");
-                }}
-                className={`px-3 py-1.5 font-pixel text-[9px] border-2 cursor-pointer ${
-                  filterMode === g.id
-                    ? "text-black border-white font-bold"
-                    : "bg-black/70 text-zinc-300 border-white/20 hover:border-white"
-                }`}
-                style={filterMode === g.id ? { backgroundColor: g.color } : undefined}
-              >
-                {g.categoryTitle}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {directoryEvents.map((ev) => (
-              <div
-                key={ev.id}
-                className="bg-[#070b24] border-2 border-[#2563eb]/60 hover:border-[#ffe600] p-4 flex flex-col justify-between transition-colors"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="px-2 py-0.5 bg-black border border-[#00f0ff]/40 text-[#00f0ff] font-pixel text-[8px]">
-                      {ev.category}
-                    </span>
-                    <span className="font-pixel text-[8px] text-[#ffe600]">
-                      {ev.level}
-                    </span>
-                  </div>
-                  <h3 className="font-pixel text-sm text-white mb-0.5">{ev.title}</h3>
-                  <p className="font-vt323 text-base text-[#ff7bf5] mb-2">{ev.subtitle}</p>
-                  <p className="font-vt323 text-base text-zinc-300 leading-snug mb-3 line-clamp-3">
-                    {ev.description}
-                  </p>
-                </div>
-
-                <div>
-                  <div className="grid grid-cols-2 gap-1.5 bg-black/70 p-2 border border-white/10 font-vt323 text-sm text-zinc-300 mb-3">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-[#00f0ff]" />
-                      <span>{ev.date}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-[#ffe600]" />
-                      <span>{ev.time}</span>
-                    </div>
-                    <div className="flex items-center gap-1 col-span-2 truncate">
-                      <MapPin className="w-3 h-3 text-[#39ff14] shrink-0" />
-                      <span className="truncate">{ev.venue}</span>
-                    </div>
-                    <div className="col-span-2 text-[#ffe600]">
-                      Team Size: {ev.teamFormat || "Open"}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    {ev.stateRounds?.length ? (
-                      <button
-                        type="button"
-                        onClick={() => handleCtaClick(ev)}
-                        className="flex-1 py-2 bg-[#00f0ff] hover:bg-[#00f0ff]/90 text-black font-pixel text-[8px] font-bold border border-white cursor-pointer flex items-center justify-center gap-1"
-                      >
-                        <span>REGISTER NOW</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    ) : ev.unstopLink ? (
-                      <button
-                        type="button"
-                        onClick={() => handleCtaClick(ev)}
-                        className="flex-1 py-2 bg-[#ff7bf5] hover:bg-[#ff7bf5]/90 text-black font-pixel text-[8px] font-bold border border-white cursor-pointer flex items-center justify-center gap-1"
-                      >
-                        <span>REGISTER NOW</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled
-                        className="flex-1 py-2 bg-zinc-900 border border-zinc-700 text-zinc-500 font-pixel text-[8px] flex items-center justify-center gap-1 cursor-not-allowed"
-                      >
-                        <Lock className="w-3 h-3" />
-                        <span>COMING SOON</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSfx("blip");
-                        setSelectedEvent(ev);
-                      }}
-                      className="px-3 py-2 bg-black border border-white/25 hover:border-white text-white font-pixel text-[8px] cursor-pointer"
-                    >
-                      INTEL
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      {/* Ghost Category Events Window */}
-      {modalGhost && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
-          onClick={() => setGhostModalId(null)}
-        >
+      {/* Event Info Modal — 1980 Pac-Man Arcade Theme */}
+      {selectedEvent && (() => {
+        const hype = EXAGGERATED_EVENT_LINES[selectedEvent.id];
+        const ghostColor = hype?.ghostColor ?? "#00ffff";
+        return (
           <div
-            className="w-full max-w-2xl bg-[#050922] border-4 p-5 max-h-[88vh] overflow-y-auto shadow-2xl"
-            style={{ borderColor: modalGhost.color }}
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[95] flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4 bg-black/88 backdrop-blur-md"
+            onClick={() => setSelectedEvent(null)}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-3 mb-4">
-              <div className="flex items-center gap-3">
-                <PixelGhost color={modalGhost.color} active />
-                <div>
-                  <h2
-                    className="font-pixel text-xs sm:text-sm"
-                    style={{ color: modalGhost.color }}
+            <div
+              className="w-full max-w-xl bg-[#020312] border-4 border-[#2121ff] p-5 sm:p-6 max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] overflow-y-auto shadow-[0_0_60px_rgba(33,33,255,0.6),inset_0_0_26px_rgba(33,33,255,0.22)] relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Pac-Man Maze Header Bar */}
+              <div className="flex items-center justify-between border-b-2 border-[#2121ff] pb-3 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className={state.reducedMotion ? "" : "animate-bounce"}>
+                    <MiniGhostBadge color={ghostColor} />
+                  </div>
+                  <div>
+                    <span
+                      className="font-pixel text-[9px] block"
+                      style={{ color: ghostColor }}
+                    >
+                      1UP // {selectedEvent.level}
+                    </span>
+                    <span className="font-pixel text-[8px] text-[#00ffff]">
+                      {selectedEvent.category}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="hidden sm:flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#ffff00] animate-pulse" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEvent(null)}
+                    className="p-1.5 bg-black border-2 border-[#ff0000] hover:bg-[#ff0000]/20 text-[#ff0000] cursor-pointer"
+                    aria-label="Close event info modal"
                   >
-                    {modalGhost.name} // {modalGhost.categoryTitle}
-                  </h2>
-                  <p className="font-vt323 text-lg text-zinc-300">
-                    {modalGhost.subtitle}
-                  </p>
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setGhostModalId(null)}
-                className="p-1.5 bg-red-500/20 border border-red-500 text-red-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="space-y-3">
-              {FEST_CONFIG.events
-                .filter((ev) => modalGhost.eventIds.includes(ev.id))
-                .map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="p-3.5 bg-black/75 border border-white/20 hover:border-[#ffe600]"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <h3 className="font-pixel text-xs text-white">{ev.title}</h3>
-                      <span className="font-pixel text-[8px] text-[#ffe600]">
-                        {ev.teamFormat || "Open"}
-                      </span>
-                    </div>
-                    <p className="font-vt323 text-base text-zinc-300 mb-2">
-                      {ev.description}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {ev.stateRounds?.length ? (
-                        <button
-                          type="button"
-                          onClick={() => handleCtaClick(ev)}
-                          className="px-3 py-1.5 bg-[#00f0ff] text-black font-pixel text-[8px] font-bold border border-white cursor-pointer"
-                        >
-                          REGISTER NOW (QUALIFIERS)
-                        </button>
-                      ) : ev.unstopLink ? (
-                        <button
-                          type="button"
-                          onClick={() => handleCtaClick(ev)}
-                          className="px-3 py-1.5 bg-[#ff7bf5] text-black font-pixel text-[8px] font-bold border border-white cursor-pointer"
-                        >
-                          REGISTER NOW
-                        </button>
-                      ) : (
-                        <span className="px-3 py-1.5 bg-zinc-900 text-zinc-400 font-pixel text-[8px] border border-zinc-700">
-                          COMING SOON
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedEvent(ev)}
-                        className="px-3 py-1.5 bg-black border border-white/30 text-white font-pixel text-[8px] cursor-pointer"
-                      >
-                        DETAILS
-                      </button>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </div>
-      )}
+              {/* Event Title & Exaggerated Hype Banner */}
+              <h3 className="font-pac text-xl sm:text-2xl text-[#ffff00] mb-1 drop-shadow-[0_0_10px_rgba(255,255,0,0.45)]">
+                {selectedEvent.title}
+              </h3>
+              <p className="font-pixel text-[9px] text-[#ffb8ff] mb-3">
+                {selectedEvent.subtitle}
+              </p>
 
-      {/* Craft N Code State Qualifier Modal */}
-      {craftEvent && (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
-          <div className="w-full max-w-xl bg-[#070314] border-2 border-[#00f0ff] p-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/15 pb-3 mb-4">
-              <span className="font-pixel text-xs text-[#00f0ff]">
-                CRAFT N CODE &apos;26 // REGIONAL QUALIFIERS
-              </span>
-              <button
-                type="button"
-                onClick={() => setCraftEvent(null)}
-                className="p-1 bg-red-500/20 border border-red-500 text-red-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {craftEvent.stateRounds?.map((r, i) => (
-                <a
-                  key={i}
-                  href={r.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => playSfx("coin")}
-                  className="p-3 bg-black border border-white/20 hover:border-[#ff7bf5] flex items-center justify-between gap-2"
+              {hype && (
+                <div
+                  className="mb-3 px-3 py-2 bg-black border-2 font-pixel text-[9px] tracking-wide"
+                  style={{ borderColor: ghostColor, color: ghostColor }}
                 >
-                  <span className="font-pixel text-[10px] text-white">{r.state}</span>
-                  <ExternalLink className="w-3.5 h-3.5 text-[#ff7bf5] shrink-0" />
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Event Intel Modal */}
-      {selectedEvent && (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="w-full max-w-lg bg-[#05020c] border-2 border-[#ffe600] p-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/15 pb-2.5 mb-3">
-              <span className="font-pixel text-[10px] text-[#ffe600]">
-                {selectedEvent.level} // {selectedEvent.category}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedEvent(null)}
-                className="p-1 bg-red-500/20 border border-red-500 text-red-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <h3 className="font-pixel text-lg text-white mb-1">{selectedEvent.title}</h3>
-            <p className="font-vt323 text-lg text-[#ff7bf5] mb-3">{selectedEvent.subtitle}</p>
-            <p className="font-vt323 text-lg text-zinc-300 mb-4">{selectedEvent.description}</p>
-            <div className="bg-black/70 border border-white/15 p-3 mb-4">
-              <p className="font-pixel text-[9px] text-[#00f0ff] mb-2">WHAT AWAITS:</p>
-              <ul className="space-y-1 font-vt323 text-base text-zinc-200">
-                {selectedEvent.whatAwaits.map((w, idx) => (
-                  <li key={idx}>• {w}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {selectedEvent.rulebookLink && (
-                <a
-                  href={selectedEvent.rulebookLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-2 bg-black border border-[#00f0ff] text-[#00f0ff] font-pixel text-[9px] flex items-center gap-1"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>RULEBOOK</span>
-                </a>
+                  ★ {hype.line}
+                </div>
               )}
-              <button
-                type="button"
-                onClick={() => handleCtaClick(selectedEvent)}
-                className="flex-1 py-2 bg-[#ffe600] text-black font-pixel text-[9px] font-bold border border-white cursor-pointer"
-              >
-                {selectedEvent.stateRounds?.length
-                  ? "SELECT QUALIFIER"
-                  : selectedEvent.unstopLink
-                  ? "REGISTER ON UNSTOP"
-                  : "REGISTRATION COMING SOON"}
-              </button>
+
+              <p className="font-vt323 text-xl text-[#ffb897] leading-snug mb-4 bg-black/70 border border-[#2121ff]/60 p-3">
+                {selectedEvent.description}
+              </p>
+
+              {/* Maze Telemetry Grid */}
+              <div className="grid grid-cols-2 gap-2.5 bg-black p-3 border-2 border-[#2121ff] font-vt323 text-lg text-white mb-4">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#00ffff] shrink-0" />
+                  <span>{selectedEvent.date}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#ffff00] shrink-0" />
+                  <span>{selectedEvent.time}</span>
+                </div>
+                <div className="flex items-center gap-2 col-span-2 border-t border-[#2121ff]/40 pt-2">
+                  <MapPin className="w-4 h-4 text-[#ffb852] shrink-0" />
+                  <span>{selectedEvent.venue}</span>
+                </div>
+              </div>
+
+              {/* What Awaits Pellet List */}
+              {selectedEvent.whatAwaits.length > 0 && (
+                <div className="mb-4">
+                  <p className="font-pixel text-[8px] text-[#00ffff] mb-2">
+                    BONUS FRUITS &amp; POWER-UPS:
+                  </p>
+                  <ul className="space-y-1.5 font-vt323 text-xl text-zinc-100">
+                    {selectedEvent.whatAwaits.map((w) => (
+                      <li key={w} className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-[#ffff00] shrink-0" />
+                        <span>{w}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Back-and-forth Pac-Man Chomp Divider */}
+              <div className="relative h-5 mb-4 bg-black border-y border-[#2121ff]/60 overflow-hidden flex items-center justify-around px-3">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]/70" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]/70" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]/70" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]/70" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]/70" />
+                {!state.reducedMotion && (
+                  <div
+                    className="absolute left-0 top-1/2 w-3.5 h-3.5"
+                    style={{ animation: "pacChompSlide 4s linear infinite" }}
+                  >
+                    <svg viewBox="0 0 16 16" className="w-full h-full">
+                      <path d="M8 8 L15 3 A8 8 0 1 0 15 13 Z" fill="#ffff00" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap gap-2">
+                {selectedEvent.stateRounds?.length || selectedEvent.unstopLink ? (
+                  <button
+                    type="button"
+                    onClick={() => handleCtaClick(selectedEvent)}
+                    className="flex-1 py-2.5 bg-[#ffff00] hover:bg-[#fde047] text-black font-pixel text-[9px] font-bold border-2 border-white shadow-[0_0_16px_rgba(255,255,0,0.45)] cursor-pointer"
+                  >
+                    INSERT COIN // REGISTER ON UNSTOP
+                  </button>
+                ) : (
+                  <span className="flex-1 py-2.5 bg-black text-[#ffb897] font-pixel text-[9px] border-2 border-[#2121ff] text-center flex items-center justify-center gap-1.5">
+                    <Lock className="w-3 h-3 text-[#ff0000]" /> REGISTRATION OPENING SOON
+                  </span>
+                )}
+                {selectedEvent.rulebookLink && (
+                  <a
+                    href={selectedEvent.rulebookLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3.5 py-2.5 bg-black border-2 border-[#00ffff] hover:bg-[#00ffff]/15 text-[#00ffff] font-pixel text-[9px] flex items-center gap-1.5"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" /> RULEBOOK
+                  </a>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

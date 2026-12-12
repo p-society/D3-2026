@@ -10,7 +10,7 @@ import { Sparkles, Check } from "lucide-react";
 export function WelcomeAvatarModal() {
   const { state, hydrated, confirmInitialAvatar } = usePlayer();
   const { playSfx } = useRetroAudio();
-  const [picked, setPicked] = useState<AvatarId>("male");
+  const [picked, setPicked] = useState<AvatarId>("mario");
 
   if (!hydrated || state.hasSelectedAvatar) {
     return null;
@@ -25,12 +25,19 @@ export function WelcomeAvatarModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#05020c]/95 backdrop-blur-md"
+      onWheel={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-4 overflow-y-auto overscroll-contain touch-pan-y bg-[#05020c]/95 backdrop-blur-md"
+      style={{ WebkitOverflowScrolling: "touch" }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="welcome-player-title"
     >
-      <div className="relative w-full max-w-2xl bg-[#0a0818] border-4 border-[#ffe600] p-5 sm:p-8 shadow-[0_0_40px_rgba(255,230,0,0.3)]">
+      <div
+        className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y my-auto bg-[#0a0818] border-4 border-[#ffe600] p-5 sm:p-8 shadow-[0_0_40px_rgba(255,230,0,0.3)]"
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
         {/* Corner pixels */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-black border-2 border-[#00f0ff] text-[#00f0ff] font-pixel text-[10px] tracking-widest mb-3">
@@ -48,7 +55,7 @@ export function WelcomeAvatarModal() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           {starters.map((char) => {
             const isSelected = picked === char.id;
             return (

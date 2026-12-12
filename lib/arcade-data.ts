@@ -1,4 +1,4 @@
-export type AvatarId = "male" | "female" | "ninja" | "boxer" | "spaceman";
+export type AvatarId = "mario" | "male" | "female" | "ninja" | "boxer" | "spaceman";
 
 export interface AvatarDefinition {
   id: AvatarId;
@@ -11,6 +11,15 @@ export interface AvatarDefinition {
 }
 
 export const AVATARS: AvatarDefinition[] = [
+  {
+    id: "mario",
+    name: "SUPER MARIO '85",
+    title: "DEFAULT // 1985 HERO",
+    cost: 0,
+    initiallyUnlocked: true,
+    description: "Original 1985 Mushroom Kingdom plumber ready for World 1-1.",
+    accentColor: "#d82800",
+  },
   {
     id: "male",
     name: "MALE ADVENTURER",
@@ -83,9 +92,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "home",
     number: "01",
-    label: "WORLD 01 — MUSHROOM KINGDOM",
+    label: "D³ FEST // HOME",
     shortName: "Home",
-    gameTheme: "Super Mario",
+    gameTheme: "Home",
     href: "/",
     accent: "#fbbf24",
     hudBg: "rgba(18, 36, 82, 0.92)",
@@ -94,9 +103,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "events",
     number: "02",
-    label: "WORLD 02 — PAC-MAZE",
+    label: "D³ FEST // EVENTS",
     shortName: "Events",
-    gameTheme: "Pac-Man",
+    gameTheme: "Events",
     href: "/events",
     accent: "#ffe600",
     hudBg: "rgba(5, 8, 28, 0.94)",
@@ -105,9 +114,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "about",
     number: "03",
-    label: "WORLD 03 — DONKEY KONG TOWER",
+    label: "D³ FEST // ABOUT",
     shortName: "About",
-    gameTheme: "Donkey Kong",
+    gameTheme: "About",
     href: "/about",
     accent: "#f97316",
     hudBg: "rgba(24, 12, 10, 0.94)",
@@ -116,9 +125,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "merch",
     number: "04",
-    label: "WORLD 04 — ITEM SHOP",
+    label: "D³ FEST // MERCH",
     shortName: "Merch",
-    gameTheme: "Retro Item Shop",
+    gameTheme: "Merch",
     href: "/merch",
     accent: "#2563eb",
     hudBg: "rgba(254, 252, 232, 0.96)",
@@ -127,9 +136,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "sponsors",
     number: "05",
-    label: "WORLD 05 — SPACE INVADERS",
+    label: "D³ FEST // SPONSORS",
     shortName: "Sponsors",
-    gameTheme: "Space Invaders",
+    gameTheme: "Sponsors",
     href: "/sponsors",
     accent: "#39ff14",
     hudBg: "rgba(4, 10, 14, 0.94)",
@@ -138,9 +147,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "partners",
     number: "06",
-    label: "WORLD 06 — CHARACTER SELECT",
+    label: "D³ FEST // PARTNERS",
     shortName: "Partners",
-    gameTheme: "Fighting Select",
+    gameTheme: "Partners",
     href: "/partners",
     accent: "#ff007f",
     hudBg: "rgba(16, 6, 30, 0.94)",
@@ -149,9 +158,9 @@ export const WORLDS: WorldDefinition[] = [
   {
     id: "contact",
     number: "07",
-    label: "WORLD 07 — GAME OVER",
+    label: "D³ FEST // CONTACT",
     shortName: "Contact",
-    gameTheme: "Game Over / Continue?",
+    gameTheme: "Contact",
     href: "/contact",
     accent: "#00f0ff",
     hudBg: "rgba(5, 2, 12, 0.95)",
@@ -165,7 +174,76 @@ export type AchievementId =
   | "sponsor-slayer"
   | "world-traveller"
   | "treasure-hunter"
-  | "arcade-explorer";
+  | "arcade-explorer"
+  | "quest-planner"
+  | "konami-master";
+
+export type ArcadeThemeId = "neon" | "gameboy" | "synthwave" | "amber" | "clean";
+
+export interface ArcadeThemeDefinition {
+  id: ArcadeThemeId;
+  name: string;
+  cost: number;
+  previewColor: string;
+  description: string;
+}
+
+export const ARCADE_THEMES: ArcadeThemeDefinition[] = [
+  {
+    id: "neon",
+    name: "NEON ARCADE",
+    cost: 0,
+    previewColor: "#00f0ff",
+    description: "Signature D³ cyber-arcade neon palette.",
+  },
+  {
+    id: "gameboy",
+    name: "DMG-01 GREEN",
+    cost: 20,
+    previewColor: "#8bac0f",
+    description: "Classic 1989 handheld phosphor olive tint.",
+  },
+  {
+    id: "synthwave",
+    name: "SYNTHWAVE '84",
+    cost: 30,
+    previewColor: "#ff007f",
+    description: "Deep vaporwave magenta & sunset overdrive.",
+  },
+  {
+    id: "amber",
+    name: "AMBER TERMINAL",
+    cost: 30,
+    previewColor: "#ffb000",
+    description: "Warm 80s phosphor CRT terminal glow.",
+  },
+  {
+    id: "clean",
+    name: "CRISP MODERN",
+    cost: 0,
+    previewColor: "#ffffff",
+    description: "Zero scanlines, maximum readability.",
+  },
+];
+
+export const BONUS_PORTALS = [
+  {
+    id: "schedule",
+    label: "QUEST LOG // 4-DAY SCHEDULE",
+    shortName: "Schedule",
+    href: "/schedule",
+    accent: "#00f0ff",
+    badge: "TIMELINE",
+  },
+  {
+    id: "gallery",
+    label: "MEMORY VAULT // PHOTO GALLERY",
+    shortName: "Gallery",
+    href: "/gallery",
+    accent: "#ffe600",
+    badge: "ARCHIVE",
+  },
+] as const;
 
 export interface AchievementDefinition {
   id: AchievementId;
@@ -210,6 +288,18 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     name: "Arcade Explorer",
     description: "Find all 4 hidden coins in About and Merch.",
     reward: 15,
+  },
+  {
+    id: "quest-planner",
+    name: "Quest Planner",
+    description: "Bookmark 3+ events to your personal D³ Quest Log.",
+    reward: 15,
+  },
+  {
+    id: "konami-master",
+    name: "Up-Up-Down-Down",
+    description: "Entered the secret Konami Code (↑↑↓↓←→←→BA).",
+    reward: 100,
   },
 ];
 
@@ -322,7 +412,7 @@ export const PARTNERS_DATA: PartnerProfile[] = [
     tagline: "SOFTWARE, HACKATHONS & INNOVATION",
     description:
       "The official Technical Society of IIIT Bhubaneswar, orchestrating national hackathons (Craft N Code '26), competitive programming duels (Code Kombat), cybersecurity CTFs, and industry tech dialogues.",
-    logo: "/assets/logo.png",
+    logo: "/assets/techsoc.jpg",
     accent: "#00f0ff",
     highlights: [
       "24-Hour National Hackathon",
@@ -334,7 +424,6 @@ export const PARTNERS_DATA: PartnerProfile[] = [
         label: "LinkedIn",
         url: "https://www.linkedin.com/company/tech-society-iiitbh/",
       },
-      { label: "X / Twitter", url: "https://x.com/techsociiitbh" },
       { label: "Instagram", url: "https://instagram.com/d3fest.iiitbh" },
     ],
   },
@@ -342,12 +431,12 @@ export const PARTNERS_DATA: PartnerProfile[] = [
     id: "ars-iiitbh",
     role: "co-organiser",
     code: "CO-ORG // 02",
-    name: "AUTOMATION & ROBOTICS SOCIETY (ARS), IIIT BHUBANESWAR",
-    shortName: "ARS IIIT-BH",
+    name: "THE AUTOMATION & ROBOTICS SOCIETY (TARS), IIIT BHUBANESWAR",
+    shortName: "TARS IIIT-BH",
     tagline: "ROBOTICS, DRONES & EMBEDDED HARDWARE",
     description:
-      "The Automation and Robotics Society of IIIT Bhubaneswar, engineering combat RoboSoccer bots, FPV drone races, all-terrain rovers, disaster-rescue bots, and the hands-on Experience Center.",
-    logo: "/D3logo.png",
+      "The Automation and Robotics Society (TARS) of IIIT Bhubaneswar, engineering combat RoboSoccer bots, FPV drone races, all-terrain rovers, disaster-rescue bots, and the hands-on Experience Center.",
+    logo: "/assets/tars.jpg",
     accent: "#ff7bf5",
     highlights: [
       "Bot Bowl & Robo Rash Arenas",
@@ -355,9 +444,39 @@ export const PARTNERS_DATA: PartnerProfile[] = [
       "Buildathon & MechLab.io",
     ],
     links: [
-      { label: "Fest Portal", url: "https://d3fest.techsoc-iiitbbsr.com" },
-      { label: "Email", url: "mailto:tech-society@iiit-bh.ac.in" },
+      { label: "Instagram", url: "https://www.instagram.com/tars_iiit_bbsr/" },
     ],
+  },
+  {
+    id: "coding-club-rvce",
+    role: "co-organiser",
+    code: "CO-ORG // 03",
+    name: "CODING CLUB RVCE",
+    shortName: "CODING CLUB RVCE",
+    tagline: "ANIKA U BHAT, PRESIDENT",
+    description:
+      "Co-organizer partnering with D³ Fest 2026.",
+    logo: "/assets/CC_10_Years_Logo_Black.png",
+    accent: "#38bdf8",
+    highlights: ["Co-Organizer // D³ Fest 2026", "Anika U Bhat, President"],
+    links: [],
+  },
+  {
+    id: "ignitex-rcciit",
+    role: "co-organiser",
+    code: "CO-ORG // 04",
+    name: "IGNITEX CLUB @ RCCIIT",
+    shortName: "IGNITEX RCCIIT",
+    tagline: "NILOTPAL GUHA (CHIEF LEAD) • TILAK SADHUKHAN (VICE LEAD)",
+    description:
+      "Co-organizer partnering with D³ Fest 2026.",
+    logo: "/assets/ignitex.png",
+    accent: "#f97316",
+    highlights: [
+      "Nilotpal Guha, Chief Lead",
+      "Tilak Sadhukhan, Vice Lead",
+    ],
+    links: [],
   },
   {
     id: "eventopia",

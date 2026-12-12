@@ -34,6 +34,16 @@ const PALETTES: Record<
     visor?: string;
   }
 > = {
+  mario: {
+    hat: "#d82800",
+    hatTrim: "#d82800",
+    hair: "#887000",
+    skin: "#fc9838",
+    shirt: "#887000",
+    pants: "#d82800",
+    shoes: "#887000",
+    accent: "#fc9838",
+  },
   male: {
     hat: "#ef4444",
     hatTrim: "#ffffff",
@@ -95,7 +105,7 @@ export function PixelAvatar({
   reducedMotion = false,
   className = "",
 }: PixelAvatarProps) {
-  const p = PALETTES[avatarId] ?? PALETTES.male;
+  const p = PALETTES[avatarId] ?? PALETTES.mario;
 
   const animClass = reducedMotion
     ? ""
@@ -121,6 +131,94 @@ export function PixelAvatar({
       }}
       aria-label={`${avatarId} pixel avatar`}
     >
+      {avatarId === "mario" ? (
+        /* Pixel-exact 1985 NES Super Mario Bros Sprite */
+        <svg
+          viewBox="0 0 12 16"
+          width={size}
+          height={size}
+          shapeRendering="crispEdges"
+          className="w-full h-full drop-shadow-[0_3px_0_rgba(0,0,0,0.4)]"
+        >
+          {/* Red Cap */}
+          <rect x="3" y="0" width="5" height="1" fill="#b81c00" />
+          <rect x="2" y="1" width="9" height="1" fill="#b81c00" />
+          {/* Hair + Face + Mustache */}
+          <rect x="2" y="2" width="3" height="1" fill="#7c6c00" />
+          <rect x="5" y="2" width="2" height="1" fill="#f09820" />
+          <rect x="7" y="2" width="1" height="1" fill="#7c6c00" />
+          <rect x="8" y="2" width="1" height="1" fill="#f09820" />
+          <rect x="1" y="3" width="1" height="1" fill="#7c6c00" />
+          <rect x="2" y="3" width="1" height="1" fill="#f09820" />
+          <rect x="3" y="3" width="1" height="1" fill="#7c6c00" />
+          <rect x="4" y="3" width="3" height="1" fill="#f09820" />
+          <rect x="7" y="3" width="1" height="1" fill="#7c6c00" />
+          <rect x="8" y="3" width="3" height="1" fill="#f09820" />
+          <rect x="1" y="4" width="1" height="1" fill="#7c6c00" />
+          <rect x="2" y="4" width="1" height="1" fill="#f09820" />
+          <rect x="3" y="4" width="2" height="1" fill="#7c6c00" />
+          <rect x="5" y="4" width="3" height="1" fill="#f09820" />
+          <rect x="8" y="4" width="1" height="1" fill="#7c6c00" />
+          <rect x="9" y="4" width="3" height="1" fill="#f09820" />
+          <rect x="1" y="5" width="2" height="1" fill="#7c6c00" />
+          <rect x="3" y="5" width="4" height="1" fill="#f09820" />
+          <rect x="7" y="5" width="4" height="1" fill="#7c6c00" />
+          <rect x="3" y="6" width="7" height="1" fill="#f09820" />
+          {/* Shirt & Overalls */}
+          <rect x="2" y="7" width="2" height="1" fill="#7c6c00" />
+          <rect x="4" y="7" width="1" height="1" fill="#b81c00" />
+          <rect x="5" y="7" width="3" height="1" fill="#7c6c00" />
+          <rect x="1" y="8" width="3" height="1" fill="#7c6c00" />
+          <rect x="4" y="8" width="1" height="1" fill="#b81c00" />
+          <rect x="5" y="8" width="2" height="1" fill="#7c6c00" />
+          <rect x="7" y="8" width="1" height="1" fill="#b81c00" />
+          <rect x="8" y="8" width="3" height="1" fill="#7c6c00" />
+          <rect x="0" y="9" width="4" height="1" fill="#7c6c00" />
+          <rect x="4" y="9" width="4" height="1" fill="#b81c00" />
+          <rect x="8" y="9" width="4" height="1" fill="#7c6c00" />
+          {/* Hands & Buttons */}
+          <rect x="0" y="10" width="2" height="1" fill="#f09820" />
+          <rect x="2" y="10" width="1" height="1" fill="#7c6c00" />
+          <rect x="3" y="10" width="1" height="1" fill="#b81c00" />
+          <rect x="4" y="10" width="1" height="1" fill="#f09820" />
+          <rect x="5" y="10" width="2" height="1" fill="#b81c00" />
+          <rect x="7" y="10" width="1" height="1" fill="#f09820" />
+          <rect x="8" y="10" width="1" height="1" fill="#b81c00" />
+          <rect x="9" y="10" width="1" height="1" fill="#7c6c00" />
+          <rect x="10" y="10" width="2" height="1" fill="#f09820" />
+          <rect x="0" y="11" width="3" height="1" fill="#f09820" />
+          <rect x="3" y="11" width="6" height="1" fill="#b81c00" />
+          <rect x="9" y="11" width="3" height="1" fill="#f09820" />
+          <rect x="0" y="12" width="2" height="1" fill="#f09820" />
+          <rect x="2" y="12" width="8" height="1" fill="#b81c00" />
+          <rect x="10" y="12" width="2" height="1" fill="#f09820" />
+          {/* Pants & Boots (animate for run/jump) */}
+          {state === "jump" ? (
+            <>
+              <rect x="2" y="13" width="3" height="1" fill="#b81c00" />
+              <rect x="7" y="12" width="3" height="2" fill="#b81c00" />
+              <rect x="1" y="14" width="3" height="2" fill="#7c6c00" />
+              <rect x="8" y="13" width="4" height="2" fill="#7c6c00" />
+            </>
+          ) : state === "run" ? (
+            <>
+              <rect x="1" y="13" width="4" height="1" fill="#b81c00" />
+              <rect x="7" y="13" width="4" height="1" fill="#b81c00" />
+              <rect x="0" y="14" width="3" height="2" fill="#7c6c00" />
+              <rect x="9" y="14" width="3" height="2" fill="#7c6c00" />
+            </>
+          ) : (
+            <>
+              <rect x="2" y="13" width="3" height="1" fill="#b81c00" />
+              <rect x="7" y="13" width="3" height="1" fill="#b81c00" />
+              <rect x="1" y="14" width="3" height="1" fill="#7c6c00" />
+              <rect x="8" y="14" width="3" height="1" fill="#7c6c00" />
+              <rect x="0" y="15" width="4" height="1" fill="#7c6c00" />
+              <rect x="8" y="15" width="4" height="1" fill="#7c6c00" />
+            </>
+          )}
+        </svg>
+      ) : (
       <svg
         viewBox="0 0 16 16"
         width={size}
@@ -155,13 +253,19 @@ export function PixelAvatar({
           </>
         ) : avatarId === "ninja" ? (
           <>
-            <rect x="4" y="4" width="8" height="3" fill={p.hat} />
-            <rect x="5" y="4" width="6" height="2" fill={p.skin} />
-            <rect x="6" y="4" width="1" height="2" fill="#0f172a" />
-            <rect x="9" y="4" width="1" height="2" fill="#0f172a" />
-            {/* Headband tail */}
-            <rect x="2" y="3" width="2" height="1" fill={p.hatTrim} />
-            <rect x="1" y="4" width="2" height="1" fill={p.hatTrim} />
+            {/* Black Ninja Hood & Full Black Lower-Face Mask */}
+            <rect x="3" y="1" width="10" height="3" fill="#09090b" />
+            <rect x="4" y="3" width="8" height="4" fill="#09090b" />
+            {/* Narrow Eye Slit */}
+            <rect x="5" y="4" width="6" height="1" fill={p.skin} />
+            <rect x="6" y="4" width="1" height="1" fill="#09090b" />
+            <rect x="9" y="4" width="1" height="1" fill="#09090b" />
+            {/* Solid Black Face Mask */}
+            <rect x="4" y="5" width="8" height="2" fill="#09090b" />
+            {/* Crimson Headband & Flowing Tails */}
+            <rect x="4" y="3" width="8" height="1" fill={p.hatTrim} />
+            <rect x="2" y="2" width="2" height="1" fill={p.hatTrim} />
+            <rect x="1" y="3" width="2" height="1" fill={p.hatTrim} />
           </>
         ) : (
           <>
@@ -175,7 +279,7 @@ export function PixelAvatar({
             {/* Eyes */}
             <rect x="6" y="4" width="1" height="2" fill="#111827" />
             <rect x="9" y="4" width="1" height="2" fill="#111827" />
-            {/* Smile / Cheek */}
+            {/* Smile */}
             <rect x="7" y="6" width="2" height="1" fill="#b45309" />
           </>
         )}
@@ -251,6 +355,7 @@ export function PixelAvatar({
           </>
         )}
       </svg>
+      )}
     </div>
   );
 }

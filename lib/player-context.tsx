@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import {
   ACHIEVEMENTS,
+  ARCADE_THEMES,
   AVATARS,
   EVENT_GHOST_IDS,
   HIDDEN_COIN_IDS,
@@ -17,6 +18,7 @@ import {
   WORLDS,
   type AchievementDefinition,
   type AchievementId,
+  type ArcadeThemeId,
   type AvatarId,
   type GhostId,
   type WorldId,
@@ -37,12 +39,17 @@ export interface PlayerState {
   clearedSponsorWaves: string[];
   reducedMotion: boolean;
   soundEnabled: boolean;
+  crtEnabled: boolean;
+  theme: ArcadeThemeId;
+  unlockedThemes: ArcadeThemeId[];
+  savedEventIds: string[];
+  konamiUnlocked: boolean;
 }
 
 const DEFAULT_STATE: PlayerState = {
   hasSelectedAvatar: false,
-  selectedAvatar: "male",
-  unlockedAvatars: ["male", "female"],
+  selectedAvatar: "mario",
+  unlockedAvatars: ["mario", "male", "female"],
   coins: 0,
   collectedCoinIds: [],
   unlockedAchievements: [],
@@ -51,6 +58,11 @@ const DEFAULT_STATE: PlayerState = {
   clearedSponsorWaves: [],
   reducedMotion: false,
   soundEnabled: false,
+  crtEnabled: true,
+  theme: "neon",
+  unlockedThemes: ["neon", "clean"],
+  savedEventIds: [],
+  konamiUnlocked: false,
 };
 
 interface PlayerContextValue {
@@ -64,12 +76,17 @@ interface PlayerContextValue {
   confirmInitialAvatar: (id: AvatarId) => void;
   unlockAvatar: (id: AvatarId) => boolean;
   collectCoin: (coinId: string, amount?: number) => boolean;
+  spendCoins: (amount: number) => boolean;
   hasCollectedCoin: (coinId: string) => boolean;
   visitWorld: (worldId: WorldId) => void;
   discoverGhost: (ghostId: GhostId) => void;
   clearSponsorWave: (waveId: string, coinReward?: number) => void;
   clearAllSponsorWaves: () => void;
   toggleReducedMotion: () => void;
+  toggleCrt: () => void;
+  selectOrUnlockTheme: (id: ArcadeThemeId) => boolean;
+  toggleSavedEvent: (eventId: string) => void;
+  unlockKonami: () => boolean;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -91,7 +108,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const { setSoundEnabled, playSfx } = useRetroAudio();
   const playSfxRef = useRef(playSfx);
-  playSfxRef.current = playSfx;
+  useEffect(() => {
+    playSfxRef.current = playSfx;
+  }, [playSfx]);
 
   // Hydrate from localStorage + prefers-reduced-motion
   useEffect(() => {
@@ -108,6 +127,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           ...parsed,
           unlockedAvatars: Array.from(
             new Set<AvatarId>([
+              "mario",
               "male",
               "female",
               ...(parsed.unlockedAvatars ?? []),
@@ -127,19 +147,36 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               ? parsed.reducedMotion
               : prefersReduced,
           soundEnabled: false, // Sound always starts off by default on load
+          crtEnabled:
+            typeof parsed.crtEnabled === "boolean" ? parsed.crtEnabled : true,
+          theme: parsed.theme ?? "neon",
+          unlockedThemes: Array.from(
+            new Set<ArcadeThemeId>([
+              "neon",
+              "clean",
+              ...(parsed.unlockedThemes ?? []),
+            ])
+          ),
+          savedEventIds: Array.from(new Set(parsed.savedEventIds ?? [])),
+          konamiUnlocked: Boolean(parsed.konamiUnlocked),
         };
-        setState(merged);
+        queueMicrotask(() => {
+          setState(merged);
+          setHydrated(true);
+        });
       } else {
-        setState((prev) => ({
-          ...prev,
-          reducedMotion: prefersReduced,
-          soundEnabled: false,
-        }));
+        queueMicrotask(() => {
+          setState((prev) => ({
+            ...prev,
+            reducedMotion: prefersReduced,
+            soundEnabled: false,
+          }));
+          setHydrated(true);
+        });
       }
     } catch {
       // Ignore storage errors
-    } finally {
-      setHydrated(true);
+      queueMicrotask(() => setHydrated(true));
     }
   }, []);
 
@@ -153,13 +190,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state, hydrated]);
 
-  // Sync reducedMotion attribute on <html>
+  // Sync reducedMotion, theme, and CRT attributes on <html>
   useEffect(() => {
     if (!hydrated) return;
     document.documentElement.dataset.reducedMotion = state.reducedMotion
       ? "true"
       : "false";
-  }, [state.reducedMotion, hydrated]);
+    document.documentElement.dataset.arcadeTheme = state.theme;
+    document.documentElement.dataset.crt =
+      state.crtEnabled && state.theme !== "clean" && !state.reducedMotion
+        ? "true"
+        : "false";
+  }, [state.reducedMotion, state.theme, state.crtEnabled, hydrated]);
 
   const queueAchievement = useCallback((ach: AchievementDefinition) => {
     setAchievementQueue((q) =>
@@ -205,6 +247,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         "arcade-explorer",
         HIDDEN_COIN_IDS.every((c) => updated.collectedCoinIds.includes(c))
       );
+      tryAward("quest-planner", updated.savedEventIds.length >= 3);
+      tryAward("konami-master", updated.konamiUnlocked);
 
       if (newlyUnlocked.length > 0) {
         // Schedule toast outside state updater
@@ -228,7 +272,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const confirmInitialAvatar = useCallback((id: AvatarId) => {
     setState((prev) => ({
       ...prev,
-      selectedAvatar: prev.unlockedAvatars.includes(id) ? id : "male",
+      selectedAvatar: prev.unlockedAvatars.includes(id) ? id : "mario",
       hasSelectedAvatar: true,
     }));
   }, []);
@@ -357,6 +401,79 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, reducedMotion: !prev.reducedMotion }));
   }, []);
 
+  const toggleCrt = useCallback(() => {
+    setState((prev) => ({ ...prev, crtEnabled: !prev.crtEnabled }));
+  }, []);
+
+  const spendCoins = useCallback((amount: number): boolean => {
+    if (amount <= 0) return true;
+    let spent = false;
+    setState((prev) => {
+      if (prev.coins < amount) return prev;
+      spent = true;
+      return { ...prev, coins: prev.coins - amount };
+    });
+    if (spent) {
+      playSfxRef.current("coin");
+    }
+    return spent;
+  }, []);
+
+  const selectOrUnlockTheme = useCallback((id: ArcadeThemeId): boolean => {
+    const def = ARCADE_THEMES.find((t) => t.id === id);
+    if (!def) return false;
+    let success = false;
+    setState((prev) => {
+      if (prev.unlockedThemes.includes(id)) {
+        success = true;
+        return { ...prev, theme: id };
+      }
+      if (prev.coins < def.cost) return prev;
+      success = true;
+      return {
+        ...prev,
+        coins: prev.coins - def.cost,
+        unlockedThemes: [...prev.unlockedThemes, id],
+        theme: id,
+      };
+    });
+    if (success) {
+      playSfxRef.current("powerup");
+    }
+    return success;
+  }, []);
+
+  const toggleSavedEvent = useCallback(
+    (eventId: string) => {
+      setState((prev) => {
+        const exists = prev.savedEventIds.includes(eventId);
+        const savedEventIds = exists
+          ? prev.savedEventIds.filter((id) => id !== eventId)
+          : [...prev.savedEventIds, eventId];
+        return evaluateAchievements({ ...prev, savedEventIds });
+      });
+      playSfxRef.current("blip");
+    },
+    [evaluateAchievements]
+  );
+
+  const unlockKonami = useCallback((): boolean => {
+    let triggeredNow = false;
+    setState((prev) => {
+      if (prev.konamiUnlocked) return prev;
+      triggeredNow = true;
+      const next: PlayerState = {
+        ...prev,
+        konamiUnlocked: true,
+      };
+      return evaluateAchievements(next);
+    });
+    if (triggeredNow) {
+      playSfxRef.current("powerup");
+    }
+    return triggeredNow;
+  }, [evaluateAchievements]);
+
   const dismissAchievement = useCallback(() => {
     setAchievementQueue((q) => q.slice(1));
   }, []);
@@ -390,12 +507,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         confirmInitialAvatar,
         unlockAvatar,
         collectCoin,
+        spendCoins,
         hasCollectedCoin,
         visitWorld,
         discoverGhost,
         clearSponsorWave,
         clearAllSponsorWaves,
         toggleReducedMotion,
+        toggleCrt,
+        selectOrUnlockTheme,
+        toggleSavedEvent,
+        unlockKonami,
       }}
     >
       {children}
