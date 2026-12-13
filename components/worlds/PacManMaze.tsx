@@ -1472,8 +1472,24 @@ export function PacManMaze() {
   );
 
   return (
-    <div className="min-h-screen bg-transparent text-white pt-20 pb-20 px-3 sm:px-6">
-      <div className="max-w-[1440px] mx-auto">
+    <div className="min-h-screen bg-transparent text-white pt-20 pb-20 px-3 sm:px-6 relative overflow-x-hidden">
+      {/* ANIMATED PAC-MAN & GHOST CHASE (Moving only) */}
+      {!state.reducedMotion && (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <div
+            className="absolute bottom-10 left-0 flex items-center gap-6 opacity-25"
+            style={{ animation: "pacChompSlide 24s linear infinite reverse" }}
+          >
+            <MiniGhostBadge color="#2121ff" />
+            <MiniGhostBadge color="#2121ff" />
+            <svg viewBox="0 0 16 16" className="w-7 h-7 rotate-180">
+              <path d="M8 8 L15 3 A8 8 0 1 0 15 13 Z" fill="#ffff00" />
+            </svg>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-[1440px] mx-auto relative z-10">
         {/* Pac-Man Arcade Marquee + Search */}
         <div className="text-center max-w-3xl mx-auto mb-5">
           <h1 className="font-pac text-2xl sm:text-4xl text-[#ffff00] tracking-wider mb-1.5 drop-shadow-[0_0_12px_rgba(255,255,0,0.45)]">
@@ -1668,42 +1684,6 @@ export function PacManMaze() {
                 </div>
               </div>
 
-              {/* Touch / Click D-Pad */}
-              <div className="grid grid-cols-3 gap-1 w-28 sm:hidden">
-                <div />
-                <button
-                  type="button"
-                  onClick={() => setDirection(DIRS.UP)}
-                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
-                >
-                  ▲
-                </button>
-                <div />
-                <button
-                  type="button"
-                  onClick={() => setDirection(DIRS.LEFT)}
-                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
-                >
-                  ◀
-                </button>
-                <div />
-                <button
-                  type="button"
-                  onClick={() => setDirection(DIRS.RIGHT)}
-                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
-                >
-                  ▶
-                </button>
-                <div />
-                <button
-                  type="button"
-                  onClick={() => setDirection(DIRS.DOWN)}
-                  className="py-2 bg-[#161624] border border-[#4a4a75] text-white font-pixel text-[10px] rounded"
-                >
-                  ▼
-                </button>
-                <div />
-              </div>
               <p className="font-pixel text-[7px] text-zinc-400 text-center">
                 ARROWS / WASD / SWIPE TO PLAY
               </p>
@@ -1747,34 +1727,34 @@ export function PacManMaze() {
           onClick={() => dismissPowerPopupAndResume()}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
-          className="fixed inset-0 z-[92] bg-black/85 backdrop-blur-md flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4 cursor-pointer overflow-y-auto"
+          className="fixed inset-0 z-[92] bg-black/85 backdrop-blur-md flex items-center justify-center pt-16 pb-3 px-3 sm:px-4 cursor-pointer"
         >
           <div
-            className="w-full max-w-3xl max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] overflow-y-auto bg-[#04061f] border-4 border-[#ffff00] p-5 sm:p-7 shadow-[0_0_70px_rgba(255,255,0,0.55),0_0_120px_rgba(255,0,127,0.35)] relative"
+            className="w-full max-w-3xl bg-[#04061f] border-4 border-[#ffff00] p-3 sm:p-6 shadow-[0_0_70px_rgba(255,255,0,0.55),0_0_120px_rgba(255,0,127,0.35)] relative"
           >
             {/* Electric Diagonal Stripes Accent */}
             <div
-              className="absolute inset-x-0 top-0 h-2"
+              className="absolute inset-x-0 top-0 h-1.5 sm:h-2"
               style={{
                 backgroundImage:
                   "repeating-linear-gradient(90deg, #ffff00 0px, #ffff00 16px, #ff007f 16px, #ff007f 32px, #00ffff 32px, #00ffff 48px)",
               }}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pt-1">
-              <div className="flex items-center gap-2">
-                <Zap className="w-5 h-5 text-[#ffff00] animate-bounce" />
-                <span className="font-pac text-lg sm:text-2xl text-[#ffff00] drop-shadow-[0_0_10px_rgba(255,255,0,0.8)]">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5 sm:mb-4 pt-1">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#ffff00] animate-bounce" />
+                <span className="font-pac text-sm sm:text-2xl text-[#ffff00] drop-shadow-[0_0_10px_rgba(255,255,0,0.8)]">
                   POWER PELLET OVERDRIVE!!
                 </span>
               </div>
-              <span className="px-2.5 py-1 bg-[#ff007f] text-white font-pixel text-[8px] border border-white animate-pulse">
-                GAME PAUSED // {powerPopupEvents.length} BOSS ARENAS
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-[#ff007f] text-white font-pixel text-[7px] sm:text-[8px] border border-white animate-pulse">
+                PAUSED // {powerPopupEvents.length} ARENAS
               </span>
             </div>
 
             <div
-              className={`grid grid-cols-1 gap-4 mb-5 ${
+              className={`grid grid-cols-1 gap-2.5 sm:gap-4 mb-2.5 sm:mb-5 ${
                 powerPopupEvents.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"
               }`}
             >
@@ -1784,33 +1764,33 @@ export function PacManMaze() {
                 return (
                   <div
                     key={ev.id}
-                    className="relative bg-black border-4 p-4 flex flex-col justify-between shadow-[6px_6px_0_#000]"
+                    className="relative bg-black border-2 sm:border-4 p-2.5 sm:p-4 flex flex-col justify-between shadow-[4px_4px_0_#000] sm:shadow-[6px_6px_0_#000]"
                     style={{
                       borderColor: col,
-                      transform: idx % 2 === 0 ? "rotate(-0.6deg)" : "rotate(0.6deg)",
+                      transform: idx % 2 === 0 ? "rotate(-0.4deg)" : "rotate(0.4deg)",
                     }}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center justify-between gap-2 mb-1 sm:mb-2">
                         <span
-                          className="px-2 py-0.5 font-pixel text-[8px] text-black font-bold"
+                          className="px-1.5 py-0.5 font-pixel text-[7px] sm:text-[8px] text-black font-bold"
                           style={{ backgroundColor: col }}
                         >
-                          {ev.level} BOSS
+                          {ev.category}
                         </span>
                         <MiniGhostBadge color={col} />
                       </div>
-                      <h3 className="font-pixel text-xs sm:text-sm text-white mb-1.5">
+                      <h3 className="font-pixel text-[10px] sm:text-sm text-white mb-0.5 sm:mb-1.5">
                         {ev.title}
                       </h3>
                       <p
-                        className="font-pac text-base sm:text-lg leading-snug mb-2"
+                        className="font-pac text-xs sm:text-lg leading-snug mb-1 sm:mb-2"
                         style={{ color: col }}
                       >
                         {hype?.line ?? ev.subtitle}
                       </p>
                     </div>
-                    <p className="font-vt323 text-xl text-zinc-100 leading-tight border-t border-white/15 pt-2">
+                    <p className="font-vt323 text-base sm:text-xl text-zinc-100 leading-tight border-t border-white/15 pt-1 sm:pt-2 line-clamp-2 sm:line-clamp-none">
                       {hype?.shortDesc ?? ev.description}
                     </p>
                   </div>
@@ -1818,9 +1798,9 @@ export function PacManMaze() {
               })}
             </div>
 
-            <div className="text-center bg-[#0b1033] border-2 border-[#39ff14] py-2.5 px-4">
-              <p className="font-pixel text-[9px] sm:text-[10px] text-[#39ff14] animate-pulse">
-                ▶ PRESS ANY ARROW KEY / SWIPE / CLICK ANYWHERE TO RESUME CHASE!
+            <div className="text-center bg-[#0b1033] border-2 border-[#39ff14] py-1.5 sm:py-2.5 px-3">
+              <p className="font-pixel text-[7px] sm:text-[10px] text-[#39ff14] animate-pulse">
+                ▶ TAP / PRESS ANY KEY TO RESUME!
               </p>
             </div>
           </div>
