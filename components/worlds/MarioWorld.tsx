@@ -903,6 +903,7 @@ export function MarioWorld() {
             m.height = 16;
             m.y += 16;
             m.invulnTimer = 80;
+            playSfxRef.current("blip");
           }
         }
       }
@@ -1245,11 +1246,13 @@ export function MarioWorld() {
         mCtx.save();
         mCtx.translate(-Math.round(g.cameraX), 0);
       }
-      if (!(m.invulnTimer > 0 && Math.floor(m.invulnTimer / 3) % 2 === 0)) {
+      {
         const pal = AVATAR_HERO_COLORS[avatarRef.current] ?? AVATAR_HERO_COLORS.mario;
         const mx = Math.round(m.x) - 2;
         const my = Math.round(m.y);
         heroCtx.save();
+        heroCtx.globalAlpha =
+          m.invulnTimer > 0 && Math.floor(m.invulnTimer / 4) % 2 === 0 ? 0.35 : 1;
         if (m.facing === -1) {
           heroCtx.translate(mx + 16, my);
           heroCtx.scale(-1, 1);
