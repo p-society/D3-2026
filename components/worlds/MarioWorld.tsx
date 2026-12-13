@@ -255,6 +255,7 @@ export function MarioWorld() {
   const { playSfx } = useRetroAudio();
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const marioCanvasRef = useRef<HTMLCanvasElement>(null);
   const worldLayerRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef(state.selectedAvatar);
   const reducedMotionRef = useRef(state.reducedMotion);
@@ -331,10 +332,11 @@ export function MarioWorld() {
       g.scrollTargetX = m.x;
     }
     g.autopilot = true;
-    g.scrollTargetX = Math.min(
-      Math.max(42, g.scrollTargetX + delta * 0.42),
+    const nextTarget = Math.min(
+      Math.max(42, g.scrollTargetX + delta * 0.22),
       (LEVEL_COLS + 1) * TILE
     );
+    g.scrollTargetX = Math.max(m.x - 110, Math.min(m.x + 110, nextTarget));
   }, []);
 
   const startGameDirect = useCallback(() => {
@@ -420,6 +422,11 @@ export function MarioWorld() {
       }
     };
 
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    document.documentElement.style.overscrollBehavior = "none";
+    document.body.style.overscrollBehavior = "none";
+
     const onTouchStart = (e: TouchEvent) => {
       touchStartRef.current = {
         x: e.touches[0].clientX,
@@ -428,6 +435,7 @@ export function MarioWorld() {
     };
     const onTouchMove = (e: TouchEvent) => {
       if (!touchStartRef.current) return;
+      if (e.cancelable) e.preventDefault();
       const dx = touchStartRef.current.x - e.touches[0].clientX;
       const dy = touchStartRef.current.y - e.touches[0].clientY;
       touchStartRef.current = {
@@ -435,16 +443,18 @@ export function MarioWorld() {
         y: e.touches[0].clientY,
       };
       const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-      driveScrollBy(delta * 1.6);
+      driveScrollBy(delta * 2.05);
     };
 
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
 
     return () => {
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
@@ -459,9 +469,37 @@ export function MarioWorld() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const marioCanvas = marioCanvasRef.current;
+    const mCtx = marioCanvas?.getContext("2d") ?? null;
 
-    canvas.width = LOGICAL_WIDTH;
-    canvas.height = LOGICAL_HEIGHT;
+    let viewW = LOGICAL_WIDTH;
+    const syncCanvasSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        viewW = Math.min(
+          LOGICAL_WIDTH,
+          Math.max(
+            160,
+            Math.round(LOGICAL_HEIGHT * (rect.width / rect.height))
+          )
+        );
+      }
+      if (canvas.width !== viewW) {
+        canvas.width = viewW;
+      }
+      if (canvas.height !== LOGICAL_HEIGHT) {
+        canvas.height = LOGICAL_HEIGHT;
+      }
+      if (marioCanvas) {
+        if (marioCanvas.width !== viewW) marioCanvas.width = viewW;
+        if (marioCanvas.height !== LOGICAL_HEIGHT) marioCanvas.height = LOGICAL_HEIGHT;
+      }
+      if (worldLayerRef.current) {
+        worldLayerRef.current.style.setProperty("--view-w", String(viewW));
+      }
+    };
+    syncCanvasSize();
+    window.addEventListener("resize", syncCanvasSize);
 
     let rafId = 0;
     let lastReactSync = 0;
@@ -618,7 +656,7 @@ export function MarioWorld() {
       if (m.invulnTimer > 0) m.invulnTimer -= 1;
 
       // Direct Keyboard Movement (immediate response, no unwanted auto-moving)
-      const maxSpeed = k.run ? 3.8 : 2.8;
+      const maxSpeed = k.run ? 2.6 : 1.9;
       const accel = m.onGround ? 0.45 : 0.25;
       const friction = m.onGround ? 0.52 : 0.08;
 
@@ -633,7 +671,7 @@ export function MarioWorld() {
           g.autopilot = false;
         } else {
           m.facing = dx > 0 ? 1 : -1;
-          const desiredSpeed = Math.min(3.6, Math.max(1.8, Math.abs(dx) * 0.12));
+          const desiredSpeed = Math.min(2.2, Math.max(1.2, Math.abs(dx) * 0.08));
           m.vx = m.facing * desiredSpeed;
 
           // Jump ONLY when required (pipe/wall/pit/goomba ahead or '?' block overhead)
@@ -780,7 +818,8 @@ export function MarioWorld() {
       }
 
       // Bidirectional smooth NES camera
-      const targetCam = Math.max(0, Math.min(maxCamX, m.x - LOGICAL_WIDTH * 0.32));
+      const activeMaxCam = Math.max(0, (LEVEL_COLS + 6) * TILE - viewW);
+      const targetCam = Math.max(0, Math.min(activeMaxCam, m.x - viewW * 0.32));
       g.cameraX += (targetCam - g.cameraX) * 0.14;
 
       // Update Super Mushrooms
@@ -830,7 +869,7 @@ export function MarioWorld() {
           if (e.squishTimer <= 0) e.alive = false;
           continue;
         }
-        if (e.x > g.cameraX + LOGICAL_WIDTH + 48) continue;
+        if (e.x > g.cameraX + viewW + 48) continue;
 
         e.x += e.vx;
         const eRects = getSolidRectsNear(e.x, 16);
@@ -864,6 +903,7 @@ export function MarioWorld() {
             m.height = 16;
             m.y += 16;
             m.invulnTimer = 80;
+            playSfxRef.current("blip");
           }
         }
       }
@@ -1032,13 +1072,13 @@ export function MarioWorld() {
       const m = marioRef.current;
 
       ctx.fillStyle = "#5C94FC";
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, LOGICAL_HEIGHT);
 
       ctx.save();
       ctx.translate(-Math.round(g.cameraX), 0);
 
       for (const s of worldRef.current.scenery) {
-        if (s.x + 100 < g.cameraX || s.x - 40 > g.cameraX + LOGICAL_WIDTH) continue;
+        if (s.x + 100 < g.cameraX || s.x - 40 > g.cameraX + viewW) continue;
         if (s.type === "cloud") drawCloud(s.x, s.y, s.size);
         else if (s.type === "hill") drawHill(s.x, s.y, s.large);
         else drawBush(s.x, s.y, s.humps);
@@ -1074,7 +1114,7 @@ export function MarioWorld() {
       const startCol = Math.max(0, Math.floor(g.cameraX / TILE) - 1);
       const endCol = Math.min(
         LEVEL_COLS + 12,
-        Math.ceil((g.cameraX + LOGICAL_WIDTH) / TILE) + 1
+        Math.ceil((g.cameraX + viewW) / TILE) + 1
       );
       for (let c = startCol; c <= endCol; c++) {
         if (!isPitAtCol(c)) {
@@ -1144,7 +1184,7 @@ export function MarioWorld() {
       }
 
       for (const e of worldRef.current.enemies) {
-        if (!e.alive || e.x + 20 < g.cameraX || e.x - 20 > g.cameraX + LOGICAL_WIDTH) {
+        if (!e.alive || e.x + 20 < g.cameraX || e.x - 20 > g.cameraX + viewW) {
           continue;
         }
         const ex = Math.round(e.x);
@@ -1200,91 +1240,100 @@ export function MarioWorld() {
       }
 
       // Draw Mario (or chosen character palette)
-      if (!(m.invulnTimer > 0 && Math.floor(m.invulnTimer / 3) % 2 === 0)) {
+      const heroCtx = mCtx ?? ctx;
+      if (mCtx && marioCanvas) {
+        mCtx.clearRect(0, 0, marioCanvas.width, marioCanvas.height);
+        mCtx.save();
+        mCtx.translate(-Math.round(g.cameraX), 0);
+      }
+      {
         const pal = AVATAR_HERO_COLORS[avatarRef.current] ?? AVATAR_HERO_COLORS.mario;
         const mx = Math.round(m.x) - 2;
         const my = Math.round(m.y);
-        ctx.save();
+        heroCtx.save();
+        heroCtx.globalAlpha =
+          m.invulnTimer > 0 && Math.floor(m.invulnTimer / 4) % 2 === 0 ? 0.35 : 1;
         if (m.facing === -1) {
-          ctx.translate(mx + 16, my);
-          ctx.scale(-1, 1);
+          heroCtx.translate(mx + 16, my);
+          heroCtx.scale(-1, 1);
         } else {
-          ctx.translate(mx, my);
+          heroCtx.translate(mx, my);
         }
 
         if (!m.isSuper) {
-          ctx.fillStyle = pal.red;
-          ctx.fillRect(4, 0, 7, 2);
-          ctx.fillRect(3, 2, 11, 2);
-          ctx.fillStyle = pal.brown;
-          ctx.fillRect(3, 4, 4, 4);
-          ctx.fillStyle = pal.skin;
-          ctx.fillRect(6, 4, 7, 5);
-          ctx.fillRect(11, 6, 3, 2);
-          ctx.fillStyle = "#000000";
-          ctx.fillRect(9, 4, 1, 2);
-          ctx.fillRect(9, 7, 4, 1);
+          heroCtx.fillStyle = pal.red;
+          heroCtx.fillRect(4, 0, 7, 2);
+          heroCtx.fillRect(3, 2, 11, 2);
+          heroCtx.fillStyle = pal.brown;
+          heroCtx.fillRect(3, 4, 4, 4);
+          heroCtx.fillStyle = pal.skin;
+          heroCtx.fillRect(6, 4, 7, 5);
+          heroCtx.fillRect(11, 6, 3, 2);
+          heroCtx.fillStyle = "#000000";
+          heroCtx.fillRect(9, 4, 1, 2);
+          heroCtx.fillRect(9, 7, 4, 1);
           if (pal.red === "#09090b") {
-            ctx.fillStyle = "#09090b";
-            ctx.fillRect(6, 6, 8, 3);
+            heroCtx.fillStyle = "#09090b";
+            heroCtx.fillRect(6, 6, 8, 3);
           }
-          ctx.fillStyle = pal.red;
-          ctx.fillRect(3, 9, 9, 4);
-          ctx.fillStyle = pal.brown;
-          ctx.fillRect(5, 9, 2, 4);
-          ctx.fillRect(8, 9, 2, 4);
-          ctx.fillRect(4, 12, 8, 2);
-          ctx.fillStyle = "#F8D878";
-          ctx.fillRect(6, 11, 1, 1);
-          ctx.fillRect(9, 11, 1, 1);
-          ctx.fillStyle = pal.skin;
-          ctx.fillRect(2, 10, 2, 2);
-          ctx.fillRect(12, 10, 2, 2);
-          ctx.fillStyle = pal.brown;
+          heroCtx.fillStyle = pal.red;
+          heroCtx.fillRect(3, 9, 9, 4);
+          heroCtx.fillStyle = pal.brown;
+          heroCtx.fillRect(5, 9, 2, 4);
+          heroCtx.fillRect(8, 9, 2, 4);
+          heroCtx.fillRect(4, 12, 8, 2);
+          heroCtx.fillStyle = "#F8D878";
+          heroCtx.fillRect(6, 11, 1, 1);
+          heroCtx.fillRect(9, 11, 1, 1);
+          heroCtx.fillStyle = pal.skin;
+          heroCtx.fillRect(2, 10, 2, 2);
+          heroCtx.fillRect(12, 10, 2, 2);
+          heroCtx.fillStyle = pal.brown;
           const frame = Math.floor(m.walkFrame) % 3;
           if (!m.onGround) {
-            ctx.fillRect(2, 13, 4, 3);
-            ctx.fillRect(10, 12, 4, 3);
+            heroCtx.fillRect(2, 13, 4, 3);
+            heroCtx.fillRect(10, 12, 4, 3);
           } else if (frame === 1) {
-            ctx.fillRect(2, 14, 4, 2);
-            ctx.fillRect(10, 14, 4, 2);
+            heroCtx.fillRect(2, 14, 4, 2);
+            heroCtx.fillRect(10, 14, 4, 2);
           } else {
-            ctx.fillRect(3, 14, 4, 2);
-            ctx.fillRect(9, 14, 4, 2);
+            heroCtx.fillRect(3, 14, 4, 2);
+            heroCtx.fillRect(9, 14, 4, 2);
           }
         } else {
-          ctx.fillStyle = pal.red;
-          ctx.fillRect(4, 0, 8, 3);
-          ctx.fillRect(3, 3, 12, 2);
-          ctx.fillStyle = pal.brown;
-          ctx.fillRect(3, 5, 4, 6);
-          ctx.fillStyle = pal.skin;
-          ctx.fillRect(6, 5, 8, 8);
-          ctx.fillRect(12, 8, 3, 3);
-          ctx.fillStyle = "#000000";
-          ctx.fillRect(10, 6, 1, 3);
-          ctx.fillRect(10, 10, 4, 2);
+          heroCtx.fillStyle = pal.red;
+          heroCtx.fillRect(4, 0, 8, 3);
+          heroCtx.fillRect(3, 3, 12, 2);
+          heroCtx.fillStyle = pal.brown;
+          heroCtx.fillRect(3, 5, 4, 6);
+          heroCtx.fillStyle = pal.skin;
+          heroCtx.fillRect(6, 5, 8, 8);
+          heroCtx.fillRect(12, 8, 3, 3);
+          heroCtx.fillStyle = "#000000";
+          heroCtx.fillRect(10, 6, 1, 3);
+          heroCtx.fillRect(10, 10, 4, 2);
           if (pal.red === "#09090b") {
-            ctx.fillStyle = "#09090b";
-            ctx.fillRect(6, 9, 9, 4);
+            heroCtx.fillStyle = "#09090b";
+            heroCtx.fillRect(6, 9, 9, 4);
           }
-          ctx.fillStyle = pal.red;
-          ctx.fillRect(2, 13, 12, 8);
-          ctx.fillStyle = pal.brown;
-          ctx.fillRect(5, 13, 2, 9);
-          ctx.fillRect(9, 13, 2, 9);
-          ctx.fillRect(4, 20, 8, 6);
-          ctx.fillStyle = "#F8D878";
-          ctx.fillRect(6, 17, 1, 2);
-          ctx.fillRect(9, 17, 1, 2);
-          ctx.fillStyle = pal.skin;
-          ctx.fillRect(1, 16, 2, 4);
-          ctx.fillRect(13, 16, 2, 4);
-          ctx.fillStyle = pal.brown;
-          ctx.fillRect(2, 26, 5, 6);
-          ctx.fillRect(9, 26, 5, 6);
+          heroCtx.fillStyle = pal.red;
+          heroCtx.fillRect(2, 13, 12, 8);
+          heroCtx.fillStyle = pal.brown;
+          heroCtx.fillRect(5, 13, 2, 9);
+          heroCtx.fillRect(9, 13, 2, 9);
+          heroCtx.fillRect(4, 20, 8, 6);
+          heroCtx.fillStyle = "#F8D878";
+          heroCtx.fillRect(6, 17, 1, 2);
+          heroCtx.fillRect(9, 17, 1, 2);
+          heroCtx.fillStyle = pal.skin;
+          heroCtx.fillRect(1, 16, 2, 4);
+          heroCtx.fillRect(13, 16, 2, 4);
+          heroCtx.fillStyle = pal.brown;
+          heroCtx.fillRect(2, 26, 5, 6);
+          heroCtx.fillRect(9, 26, 5, 6);
         }
-        ctx.restore();
+        heroCtx.restore();
+      if (mCtx) mCtx.restore();
       }
 
       ctx.font = '7px "Press Start 2P", monospace';
@@ -1305,7 +1354,7 @@ export function MarioWorld() {
       render();
 
       if (worldLayerRef.current) {
-        const pct = (gameRef.current.cameraX / LOGICAL_WIDTH) * 100;
+        const pct = (gameRef.current.cameraX / viewW) * 100;
         worldLayerRef.current.style.transform = `translate3d(-${pct}%, 0, 0)`;
       }
 
@@ -1317,24 +1366,35 @@ export function MarioWorld() {
         const nextStage =
           cx < 200 ? 0 : cx < 560 ? 1 : cx < 920 ? 2 : cx < 1260 ? 3 : 4;
         setActiveStage((prev) => (prev === nextStage ? prev : nextStage));
-        const nextPct = Math.min(100, Math.round((cx / maxCamX) * 100));
+        const activeMaxCam = Math.max(1, (LEVEL_COLS + 6) * TILE - viewW);
+        const nextPct = Math.min(100, Math.round((cx / activeMaxCam) * 100));
         setCameraPct((prev) => (prev === nextPct ? prev : nextPct));
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", syncCanvasSize);
+    };
   }, [maxCamX]);
 
   // activeStage (0..4) is synced only when crossing milestone thresholds
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#5C94FC] pt-14 sm:pt-16 select-none">
+    <div className="relative h-dvh w-full overflow-hidden overscroll-none touch-none bg-[#5C94FC] pt-14 sm:pt-16 select-none">
       {/* FULL-BLEED PIXELATED 1985 SUPER MARIO BROS WORLD 1-1 CANVAS */}
       <canvas
         ref={canvasRef}
         className="w-full h-full block"
+        style={{ imageRendering: "pixelated" }}
+      />
+
+      {/* TOP-LAYER MARIO CANVAS (Renders Mario above all blocks & sky texts) */}
+      <canvas
+        ref={marioCanvasRef}
+        className="pointer-events-none absolute inset-x-0 top-14 sm:top-16 w-full h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] z-30 block"
         style={{ imageRendering: "pixelated" }}
       />
 
@@ -1395,142 +1455,157 @@ export function MarioWorld() {
         </section>
       )}
 
-      {/* WORLD-SPACE SKY-WRITTEN STAGES (Move 1:1 with the map in open sky) */}
-      <div className="pointer-events-none absolute inset-x-0 top-14 sm:top-16 bottom-0 z-20 overflow-hidden">
-        <div
-          ref={worldLayerRef}
-          className="relative w-full h-full will-change-transform"
-        >
-          {/* STAGE 1: 2025 BENCHMARK HIGHLIGHTS (Open sky at worldX = 620, below clouds) */}
-          <section
-            style={{ left: `${(620 / LOGICAL_WIDTH) * 100}%` }}
-            className="absolute top-[28%] sm:top-[32%] -translate-x-1/2 w-[68vw] max-w-xl px-2 text-center pointer-events-none"
+      {/* WORLD-SPACE SKY-WRITTEN STAGES (Move 1:1 with the map in open sky, staggered naturally) */}
+      {cameraPct < 98 && !courseCleared && (
+        <div className="pointer-events-none absolute inset-x-0 top-14 sm:top-16 bottom-0 z-10 overflow-hidden">
+          <div
+            ref={worldLayerRef}
+            className="relative w-full h-full will-change-transform"
           >
-            <div className="pointer-events-auto">
-              <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
-                2025 BENCHMARK HIGHLIGHTS
-              </p>
-              <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
-                EAST INDIA&apos;S BIGGEST TECHFEST
-              </h2>
-              <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-10">
-                {[
-                  { val: FEST_CONFIG.stats.participants, lbl: "PARTICIPANTS" },
-                  { val: "1.9L+", lbl: "PRIZE POOL" },
-                  { val: "17+", lbl: "ARENAS" },
-                ].map((s) => (
-                  <div key={s.lbl} className="px-1.5">
-                    <p className="font-pixel text-[clamp(0.85rem,2vw,1.4rem)] text-[#ffe600] [-webkit-text-stroke:0.75px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.9)]">
-                      {s.val}
-                    </p>
-                    <p className="font-vt323 text-[clamp(0.95rem,1.8vw,1.25rem)] text-white tracking-wider [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] leading-none mt-0.5">
-                      {s.lbl}
-                    </p>
-                  </div>
-                ))}
+            {/* STAGE 1: 2025 BENCHMARK HIGHLIGHTS — [557..693], off-screen at start, below clouds (y<=61) */}
+            <section
+              style={{
+                left: "calc(625 / var(--view-w, 384) * 100%)",
+                width: "calc(136 / var(--view-w, 384) * 100%)",
+              }}
+              className="absolute top-[28%] -translate-x-1/2 px-2 text-center pointer-events-none"
+            >
+              <div className="pointer-events-auto">
+                <p className="font-pixel text-[clamp(0.55rem,1.2vw,0.72rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                  2025 BENCHMARK HIGHLIGHTS
+                </p>
+                <h2 className="font-mario text-[clamp(1rem,2.4vw,1.65rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-2.5">
+                  EAST INDIA&apos;S BIGGEST TECHFEST
+                </h2>
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-7">
+                  {[
+                    { val: FEST_CONFIG.stats.participants, lbl: "PARTICIPANTS" },
+                    { val: "1.9L+", lbl: "PRIZE POOL" },
+                    { val: "17+", lbl: "ARENAS" },
+                  ].map((s) => (
+                    <div key={s.lbl} className="px-1">
+                      <p className="font-pixel text-[clamp(0.95rem,2.2vw,1.4rem)] text-[#ffe600] [-webkit-text-stroke:0.75px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.9)]">
+                        {s.val}
+                      </p>
+                      <p className="font-vt323 text-[clamp(0.95rem,1.9vw,1.25rem)] text-white tracking-wider [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] leading-none mt-0.5">
+                        {s.lbl}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          {/* STAGE 2: FEATURED ARENAS (Open sky at worldX = 930, below clouds) */}
-          <section
-            style={{ left: `${(930 / LOGICAL_WIDTH) * 100}%` }}
-            className="absolute top-[28%] sm:top-[32%] -translate-x-1/2 w-[68vw] max-w-xl px-2 text-center pointer-events-none"
-          >
-            <div className="pointer-events-auto">
-              <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
-                FEATURED ARENAS
-              </p>
-              <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
-                CRAFT N CODE &apos;26 • CODE KOMBAT • BOT BOWL
-              </h2>
-              <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
-                <Link
-                  href="/events"
-                  className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
-                >
-                  VIEW ALL 17 EVENTS →
-                </Link>
-                <a
-                  href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-zinc-100 text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
-                >
-                  BROCHURE <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </div>
-          </section>
-
-          {/* STAGE 3: 4 DAYS OF ARCADE ENGINEERING (Open sky at worldX = 1245, between col 73 and col 83 blocks) */}
-          <section
-            style={{ left: `${(1245 / LOGICAL_WIDTH) * 100}%` }}
-            className="absolute top-[26%] sm:top-[30%] -translate-x-1/2 w-[68vw] max-w-lg px-2 text-center pointer-events-none"
-          >
-            <div className="pointer-events-auto">
-              <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
-                4 DAYS OF ARCADE ENGINEERING
-              </p>
-              <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
-                HACKATHONS • ROBOTICS • MERCH • SPONSORS
-              </h2>
-              <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
-                <Link
-                  href="/merch"
-                  className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#ff7bf5] hover:bg-[#f472b6] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
-                >
-                  ITEM SHOP
-                </Link>
-                <Link
-                  href="/sponsors"
-                  className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#00f0ff] hover:bg-[#22d3ee] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
-                >
-                  SPONSORS
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* STAGE 4: CASTLE APPROACH / COURSE CLEAR (Open sky at worldX = 1660, below clouds) */}
-          <section
-            style={{ left: `${(1660 / LOGICAL_WIDTH) * 100}%` }}
-            className="absolute top-[26%] sm:top-[30%] -translate-x-1/2 w-[68vw] max-w-xl px-2 text-center pointer-events-none"
-          >
-            <div className="pointer-events-auto">
-              {cameraPct >= 98 || courseCleared ? (
-                <>
-                  <p className="font-pixel text-[clamp(0.55rem,1.3vw,0.75rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.9)] mb-1 animate-pulse">
-                    ★ COURSE CLEAR! ★
-                  </p>
-                  <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
-                    READY FOR EVENTS?
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSfx("powerup");
-                      router.push("/events");
-                    }}
-                    className="px-6 sm:px-7 py-2 sm:py-2.5 rounded-full bg-[#39ff14] hover:bg-[#4ade80] text-black font-pixel text-[10px] sm:text-xs font-bold border-2 border-black shadow-[0_4px_0_#000] cursor-pointer transition-transform active:translate-y-0.5"
+            {/* STAGE 2: FEATURED ARENAS — [852..1008], below clouds (y<=55), zero blocks */}
+            <section
+              style={{
+                left: "calc(930 / var(--view-w, 384) * 100%)",
+                width: "calc(156 / var(--view-w, 384) * 100%)",
+              }}
+              className="absolute top-[28%] -translate-x-1/2 px-2 text-center pointer-events-none"
+            >
+              <div className="pointer-events-auto">
+                <p className="font-pixel text-[clamp(0.55rem,1.2vw,0.72rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                  FEATURED ARENAS
+                </p>
+                <h2 className="font-mario text-[clamp(0.95rem,2.3vw,1.55rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
+                  CRAFT N CODE &apos;26 • CODE KOMBAT • BOT BOWL
+                </h2>
+                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+                  <Link
+                    href="/events"
+                    className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
                   >
-                    GO TO EVENTS →
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p className="font-pixel text-[clamp(0.5rem,1.2vw,0.7rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
-                    APPROACHING CASTLE {"//"} KEEP SCROLLING TO THE END!
-                  </p>
-                  <h2 className="font-mario text-[clamp(0.85rem,2.4vw,1.75rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)]">
-                    POWERED BY TECHSOC &amp; TARS, IIIT-BH
-                  </h2>
-                </>
-              )}
-            </div>
-          </section>
+                    VIEW ALL 17 EVENTS →
+                  </Link>
+                  <a
+                    href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-zinc-100 text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                  >
+                    BROCHURE <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            {/* STAGE 3: 4 DAYS OF ARCADE ENGINEERING — [1190..1322], strictly between col 73 (1184) and col 83 (1328) */}
+            <section
+              style={{
+                left: "calc(1256 / var(--view-w, 384) * 100%)",
+                width: "calc(132 / var(--view-w, 384) * 100%)",
+              }}
+              className="absolute top-[28%] -translate-x-1/2 px-2 text-center pointer-events-none"
+            >
+              <div className="pointer-events-auto">
+                <p className="font-pixel text-[clamp(0.55rem,1.2vw,0.72rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                  4 DAYS OF ARCADE ENGINEERING
+                </p>
+                <h2 className="font-mario text-[clamp(0.95rem,2.2vw,1.45rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-3">
+                  HACKATHONS • ROBOTICS • MERCH • SPONSORS
+                </h2>
+                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+                  <Link
+                    href="/merch"
+                    className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#ff7bf5] hover:bg-[#f472b6] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                  >
+                    ITEM SHOP
+                  </Link>
+                  <Link
+                    href="/sponsors"
+                    className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#00f0ff] hover:bg-[#22d3ee] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
+                  >
+                    SPONSORS
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            {/* STAGE 4: CASTLE APPROACH — [1502..1658], below clouds (y<=61), above staircase (y>=144) */}
+            <section
+              style={{
+                left: "calc(1580 / var(--view-w, 384) * 100%)",
+                width: "calc(156 / var(--view-w, 384) * 100%)",
+              }}
+              className="absolute top-[27%] -translate-x-1/2 px-2 text-center pointer-events-none"
+            >
+              <div className="pointer-events-auto">
+                <p className="font-pixel text-[clamp(0.55rem,1.2vw,0.72rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.85)] mb-1">
+                  APPROACHING CASTLE {"//"} KEEP SCROLLING TO THE END!
+                </p>
+                <h2 className="font-mario text-[clamp(0.95rem,2.3vw,1.55rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)]">
+                  POWERED BY TECHSOC &amp; TARS, IIIT-BH
+                </h2>
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* CENTERED COURSE CLEAR OVERLAY (Always visible on mobile & desktop at end of course, clear of clouds/flagpole) */}
+      {(cameraPct >= 98 || courseCleared) && (
+        <section className="fixed inset-x-0 top-[27%] sm:top-[29%] z-20 px-4 text-center pointer-events-none">
+          <div className="max-w-md mx-auto sm:mr-[28%] pointer-events-auto">
+            <p className="font-pixel text-[clamp(0.65rem,1.8vw,0.85rem)] tracking-widest text-[#ffe600] [-webkit-text-stroke:0.5px_#000] drop-shadow-[2px_2px_0_rgba(0,0,0,0.9)] mb-1.5 animate-pulse">
+              ★ COURSE CLEAR! ★
+            </p>
+            <h2 className="font-mario text-[clamp(1.1rem,3.6vw,2rem)] leading-snug text-white [-webkit-text-stroke:1px_#000] drop-shadow-[3px_3px_0_rgba(0,0,0,0.85)] mb-4">
+              READY FOR EVENTS?
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx("powerup");
+                router.push("/events");
+              }}
+              className="px-6 sm:px-7 py-2 sm:py-2.5 rounded-full bg-[#39ff14] hover:bg-[#4ade80] text-black font-pixel text-[10px] sm:text-xs font-bold border-2 border-black shadow-[0_4px_0_#000] cursor-pointer transition-transform active:translate-y-0.5"
+            >
+              GO TO EVENTS →
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Bottom Controls */}
       <div className="fixed bottom-4 left-4 right-4 z-40 flex items-center justify-between gap-2 pointer-events-none">
@@ -1543,10 +1618,6 @@ export function MarioWorld() {
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div className="px-2.5 sm:px-3 py-2 bg-black/80 border-2 border-white/30 font-pixel text-[8px] sm:text-[9px] text-white whitespace-nowrap">
-            <span className="sm:hidden">SCROLL • {cameraPct}%</span>
-            <span className="hidden sm:inline">SCROLL OR ARROWS • {cameraPct}%</span>
-          </div>
           <button
             type="button"
             onClick={() => driveScrollBy(360)}
@@ -1560,12 +1631,12 @@ export function MarioWorld() {
         <button
           type="button"
           onClick={triggerManualJump}
-          className="pointer-events-auto px-3.5 sm:px-5 py-2.5 bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[9px] sm:text-[10px] font-bold border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-0.5 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-          aria-label="Jump"
+          title="Jump (Space)"
+          className="pointer-events-auto p-2.5 sm:px-5 sm:py-2.5 bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[10px] font-bold border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-0.5 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+          aria-label="Jump (Space)"
         >
-          <ArrowUp className="w-3.5 h-3.5" />
-          <span className="sm:hidden">JUMP</span>
-          <span className="hidden sm:inline">JUMP (SPACE)</span>
+          <ArrowUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          <span className="hidden sm:inline">JUMP</span>
         </button>
       </div>
     </div>

@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { PARTNERS_DATA, type PartnerProfile } from "@/lib/arcade-data";
 import { usePlayer } from "@/lib/player-context";
 import { useRetroAudio } from "@/components/retro-audio";
 import {
-  ChevronLeft,
-  ChevronRight,
   ExternalLink,
   ArrowRight,
   Sparkles,
@@ -164,6 +163,12 @@ export function PartnerSelectWorld() {
   const { playSfx } = useRetroAudio();
 
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [swipePaused, setSwipePaused] = useState(false);
+  const [openedBubble, setOpenedBubble] = useState<{
+    partner: PartnerProfile;
+    xPx: number;
+    yPx: number;
+  } | null>(null);
   const [bubX, setBubX] = useState(20);
   const [bubFacing, setBubFacing] = useState<"right" | "left">("right");
   const [particles, setParticles] = useState<FloatingParticle[]>([]);
@@ -175,12 +180,79 @@ export function PartnerSelectWorld() {
   const [scrollOffset, setScrollOffset] = useState(0);
 
   const arenaRef = useRef<HTMLDivElement | null>(null);
+  const marqueeWrapRef = useRef<HTMLDivElement | null>(null);
+  const row1TrackRef = useRef<HTMLDivElement | null>(null);
+  const row2TrackRef = useRef<HTMLDivElement | null>(null);
+  const row1OffsetRef = useRef(0);
+  const row2OffsetRef = useRef(0);
+  const marqueeHoveredRef = useRef(false);
+  const marqueeTouchXRef = useRef<number | null>(null);
   const bubXRef = useRef(20);
   const nextIdRef = useRef(1);
 
-  const activePartner: PartnerProfile =
-    PARTNERS_DATA[selectedIdx] ?? PARTNERS_DATA[0];
+  const bubblePartners = PARTNERS_DATA;
+  const marqueeRow1 = bubblePartners.slice(
+    0,
+    Math.ceil(bubblePartners.length / 2)
+  );
+  const marqueeRow2 = bubblePartners.slice(
+    Math.ceil(bubblePartners.length / 2)
+  );
   const isOverdrive = friendshipMeter >= 100;
+
+  useEffect(() => {
+    if (openedBubble === null) return;
+    const handleOutsideClick = () => setOpenedBubble(null);
+    window.addEventListener("click", handleOutsideClick);
+    return () => window.removeEventListener("click", handleOutsideClick);
+  }, [openedBubble]);
+
+  useEffect(() => {
+    if (!swipePaused) return;
+    const handleResume = (e: PointerEvent) => {
+      if (marqueeWrapRef.current && marqueeWrapRef.current.contains(e.target as Node)) {
+        return;
+      }
+      setSwipePaused(false);
+    };
+    window.addEventListener("pointerdown", handleResume);
+    return () => window.removeEventListener("pointerdown", handleResume);
+  }, [swipePaused]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const wrapOffset = (offset: number, half: number) => {
+      let next = offset;
+      while (next > 0) next -= half;
+      while (next <= -half) next += half;
+      return next;
+    };
+    const step = () => {
+      const shouldMove =
+        !state.reducedMotion &&
+        !marqueeHoveredRef.current &&
+        !swipePaused &&
+        openedBubble === null;
+
+      [
+        { el: row1TrackRef.current, ref: row1OffsetRef },
+        { el: row2TrackRef.current, ref: row2OffsetRef },
+      ].forEach(({ el, ref }) => {
+        if (!el) return;
+        const half = el.scrollWidth / 2;
+        if (half <= 0) return;
+        if (shouldMove) {
+          ref.current += 0.65;
+        }
+        ref.current = wrapOffset(ref.current, half);
+        el.style.transform = `translate3d(${ref.current}px, 0, 0)`;
+      });
+
+      rafId = window.requestAnimationFrame(step);
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [state.reducedMotion, openedBubble, swipePaused]);
 
   useEffect(() => {
     bubXRef.current = bubX;
@@ -232,6 +304,7 @@ export function PartnerSelectWorld() {
   const selectPartner = useCallback(
     (idx: number) => {
       const p = PARTNERS_DATA[idx];
+      if (!p) return;
       setSelectedIdx(idx);
       setCoopScore((s) => s + 500);
       setFriendshipMeter((m) => Math.min(100, m + 12));
@@ -338,12 +411,21 @@ export function PartnerSelectWorld() {
       className="min-h-screen text-slate-900 pt-20 pb-24 px-3 sm:px-6 overflow-x-hidden relative"
       style={{
         background:
-          "linear-gradient(135deg, #fef9c3 0%, #e0f2fe 38%, #dcfce7 68%, #fce7f3 100%)",
+          "linear-gradient(180deg, #7dd3fc 0%, #bae6fd 24%, #fef9c3 58%, #fde68a 80%, #fbcfe8 100%)",
       }}
     >
-      {/* Parallax Light Pixel Grid */}
+      {/* Ambient Pastel Arcade Radial Glows */}
       <div
-        className="fixed inset-0 pointer-events-none opacity-25"
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 15% 18%, rgba(250,204,21,0.35) 0%, transparent 38%), radial-gradient(circle at 85% 22%, rgba(236,72,153,0.22) 0%, transparent 40%), radial-gradient(circle at 50% 75%, rgba(56,189,248,0.28) 0%, transparent 45%)",
+        }}
+      />
+
+      {/* Parallax Pixel Grid */}
+      <div
+        className="fixed inset-0 pointer-events-none opacity-30"
         style={{
           backgroundImage:
             "linear-gradient(to right, rgba(15,23,42,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.08) 1px, transparent 1px)",
@@ -351,6 +433,67 @@ export function PartnerSelectWorld() {
           backgroundPosition: `0px ${Math.round(scrollOffset * 0.25)}px`,
         }}
       />
+
+      {/* Parallax Pixel Clouds & Floating Arcade Bubbles */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        {[
+          { left: "6%", top: "12%", w: "w-24", delay: "0s", speed: 0.14 },
+          { left: "74%", top: "16%", w: "w-32", delay: "1.2s", speed: 0.18 },
+          { left: "24%", top: "48%", w: "w-28", delay: "0.6s", speed: 0.12 },
+          { left: "82%", top: "64%", w: "w-24", delay: "1.8s", speed: 0.2 },
+        ].map((c, i) => (
+          <div
+            key={`cloud-${i}`}
+            className={`absolute ${c.w} h-8 bg-white/85 border-2 border-slate-900/25 shadow-[4px_4px_0_rgba(15,23,42,0.08)]`}
+            style={{
+              left: c.left,
+              top: c.top,
+              transform: `translateY(${-Math.round(scrollOffset * c.speed)}px)`,
+            }}
+          >
+            <div className="absolute -top-3 left-3 w-10 h-4 bg-white/90 border-t-2 border-x-2 border-slate-900/20" />
+          </div>
+        ))}
+
+        {[
+          { left: "10%", top: "28%", size: "w-10 h-10", border: "border-sky-500/45", bg: "bg-sky-200/35", dur: "4.5s" },
+          { left: "88%", top: "34%", size: "w-14 h-14", border: "border-pink-500/45", bg: "bg-pink-200/35", dur: "5.2s" },
+          { left: "16%", top: "74%", size: "w-12 h-12", border: "border-amber-500/45", bg: "bg-yellow-200/40", dur: "4.8s" },
+          { left: "72%", top: "82%", size: "w-9 h-9", border: "border-emerald-500/45", bg: "bg-emerald-200/35", dur: "3.9s" },
+          { left: "48%", top: "20%", size: "w-8 h-8", border: "border-violet-500/40", bg: "bg-violet-200/35", dur: "4.3s" },
+        ].map((b, i) => (
+          <div
+            key={`bg-bubble-${i}`}
+            className={`absolute rounded-full border-2 ${b.size} ${b.border} ${b.bg} ${
+              state.reducedMotion ? "" : "animate-bounce"
+            }`}
+            style={{
+              left: b.left,
+              top: b.top,
+              animationDuration: b.dur,
+            }}
+          >
+            <div className="absolute top-1.5 left-2 w-2.5 h-1.5 rounded-full bg-white/85 -rotate-25" />
+          </div>
+        ))}
+
+        {/* Scattered Pixel Sparkles & Hearts */}
+        {[
+          { left: "34%", top: "14%", char: "★", color: "#f59e0b" },
+          { left: "62%", top: "28%", char: "♥", color: "#ec4899" },
+          { left: "5%", top: "56%", char: "✦", color: "#0284c7" },
+          { left: "93%", top: "52%", char: "★", color: "#16a34a" },
+          { left: "40%", top: "88%", char: "♥", color: "#f43f5e" },
+        ].map((sp, i) => (
+          <span
+            key={`sp-${i}`}
+            className="absolute font-pixel text-sm opacity-45"
+            style={{ left: sp.left, top: sp.top, color: sp.color }}
+          >
+            {sp.char}
+          </span>
+        ))}
+      </div>
 
       <div className="max-w-6xl mx-auto relative z-10 space-y-10">
         {/* MULTI-ARCADE LIGHT FRIENDSHIP MINI-GAME ARENA */}
@@ -369,10 +512,6 @@ export function PartnerSelectWorld() {
               <div>
                 <p className="text-emerald-600">CO-OP SCORE</p>
                 <p className="text-slate-900">{String(coopScore).padStart(6, "0")}</p>
-              </div>
-              <div>
-                <p className="text-pink-600">HIGH-FIVES</p>
-                <p className="text-slate-900">♥ {highFiveCount}</p>
               </div>
             </div>
 
@@ -416,10 +555,6 @@ export function PartnerSelectWorld() {
               PARTNERS &amp; <span className="text-pink-600">CO-</span>
               <span className="text-sky-600">ORGANIZERS!</span>
             </h1>
-            <p className="font-vt323 text-2xl text-slate-700 max-w-2xl mx-auto">
-              Catch falling ♥ Hearts &amp; ★ Coins with Bub, pop Partner Bubbles, or trigger{" "}
-              <strong className="text-rose-600">FRIENDSHIP HIGH-FIVE</strong>!
-            </p>
           </div>
 
           {/* Interactive Catcher & Bubble Pop Arena */}
@@ -433,21 +568,13 @@ export function PartnerSelectWorld() {
                 : "linear-gradient(180deg, #bae6fd 0%, #e0f2fe 58%, #dcfce7 100%)",
             }}
           >
-            {/* Parallax Clouds & Floating Friends */}
-            <div className="flex items-center justify-between px-4 pointer-events-none opacity-90">
-              <div
-                className="w-16 h-6 bg-white border-2 border-slate-900 rounded-full transition-transform duration-100"
-                style={{ transform: `translateX(${Math.sin(scrollOffset * 0.01) * 14}px)` }}
-              />
+            {/* Floating Friends */}
+            <div className="flex items-center justify-center px-4 pointer-events-none opacity-90">
               <div className="flex items-center gap-3">
                 <MiniGhostFriend color="#ec4899" />
                 <MiniInvaderFriend color="#9333ea" />
                 <MiniGhostFriend color="#06b6d4" />
               </div>
-              <div
-                className="w-20 h-6 bg-white border-2 border-slate-900 rounded-full hidden sm:block transition-transform duration-100"
-                style={{ transform: `translateX(${-Math.sin(scrollOffset * 0.01) * 14}px)` }}
-              />
             </div>
 
             {/* Falling Collectible Hearts, Coins & Cherries */}
@@ -467,108 +594,263 @@ export function PartnerSelectWorld() {
               </div>
             ))}
 
-            {/* Floating Glossy Partner Bubbles */}
-            <div className="relative z-20 flex items-center justify-between gap-2 sm:gap-4 my-4 px-1 sm:px-4">
-              <button
-                type="button"
-                onClick={() =>
-                  selectPartner(
-                    (selectedIdx - 1 + PARTNERS_DATA.length) % PARTNERS_DATA.length
-                  )
+            {/* Floating Glossy Partner Bubbles — True Endless 2-Line Marquee (Auto + Touch Swipe) */}
+            <div
+              ref={marqueeWrapRef}
+              onMouseEnter={() => {
+                marqueeHoveredRef.current = true;
+              }}
+              onMouseLeave={() => {
+                marqueeHoveredRef.current = false;
+              }}
+              onTouchStart={(e) => {
+                marqueeTouchXRef.current = e.touches[0].clientX;
+              }}
+              onTouchMove={(e) => {
+                if (marqueeTouchXRef.current === null) return;
+                const x = e.touches[0].clientX;
+                const dx = x - marqueeTouchXRef.current;
+                marqueeTouchXRef.current = x;
+                if (Math.abs(dx) > 1) {
+                  setSwipePaused(true);
                 }
-                className="shrink-0 p-2 sm:p-3 bg-yellow-300 border-4 border-slate-900 text-slate-900 hover:bg-yellow-400 shadow-[3px_3px_0_#0f172a] cursor-pointer"
-                aria-label="Previous Partner Bubble"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-
-              <div className="flex flex-col items-center gap-5 sm:gap-7 w-full">
-                {[PARTNERS_DATA.slice(0, 3), PARTNERS_DATA.slice(3)].map((row, rowIdx) => (
+                [
+                  { el: row1TrackRef.current, ref: row1OffsetRef },
+                  { el: row2TrackRef.current, ref: row2OffsetRef },
+                ].forEach(({ el, ref }) => {
+                  if (!el) return;
+                  const half = el.scrollWidth / 2;
+                  if (half <= 0) return;
+                  ref.current += dx;
+                  while (ref.current > 0) ref.current -= half;
+                  while (ref.current <= -half) ref.current += half;
+                  el.style.transform = `translate3d(${ref.current}px, 0, 0)`;
+                });
+              }}
+              onTouchEnd={() => {
+                marqueeTouchXRef.current = null;
+              }}
+              className="relative z-20 my-4 overflow-hidden touch-pan-y py-1 space-y-1 sm:space-y-2"
+            >
+              {[
+                { items: marqueeRow1, trackRef: row1TrackRef, rowIdx: 0 },
+                { items: marqueeRow2, trackRef: row2TrackRef, rowIdx: 1 },
+              ].map(({ items, trackRef, rowIdx }) => (
+                <div key={rowIdx} className="overflow-hidden pt-4 pb-2">
                   <div
-                    key={rowIdx}
-                    className="flex flex-wrap items-center justify-center gap-5 sm:gap-8"
+                    ref={trackRef}
+                    className="flex w-max will-change-transform"
                   >
-                    {row.map((p) => {
-                      const idx = PARTNERS_DATA.findIndex((item) => item.id === p.id);
-                      const isSelected = idx === selectedIdx;
-                      const ringColors = [
-                        "border-sky-600 bg-sky-200/75",
-                        "border-pink-600 bg-pink-200/75",
-                        "border-amber-500 bg-yellow-200/75",
-                      ];
-                      const bubbleTag =
-                        p.id === "techsoc-iiitbh" || p.id === "ars-iiitbh"
-                          ? null
-                          : p.id === "eventopia"
-                            ? "ALLIES"
-                            : "Co-Org";
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => selectPartner(idx)}
-                          className={`group relative flex flex-col items-center cursor-pointer transition-transform ${
-                            isSelected ? "scale-105" : "hover:scale-105 opacity-95"
-                          } ${
-                            state.reducedMotion
-                              ? ""
-                              : idx % 2 === 0
-                              ? "animate-[avatarIdle_2.2s_ease-in-out_infinite]"
-                              : "animate-[avatarIdle_2.7s_ease-in-out_infinite]"
-                          }`}
-                        >
-                          <div
-                            className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center p-4 border-4 transition-all ${
-                              isSelected
-                                ? "border-slate-900 bg-white shadow-[0_0_0_4px_#facc15,6px_6px_0_#0f172a]"
-                                : `${ringColors[idx % ringColors.length]} shadow-[4px_4px_0_#0f172a]`
+                    {[0, 1].map((copyIdx) => (
+                      <div key={copyIdx} className="flex shrink-0 gap-3 sm:gap-7 pr-3 sm:pr-7">
+                        {items.map((p, itemIdx) => {
+                          const idx = bubblePartners.findIndex((b) => b.id === p.id);
+                          const isSelected = idx === selectedIdx;
+                          const isMainSociety =
+                            p.id === "techsoc-iiitbh" || p.id === "ars-iiitbh";
+                          const tagText = isMainSociety
+                            ? null
+                            : p.role === "community-partner"
+                              ? "ALLIES"
+                              : "Co-Org";
+                          const ringColors = [
+                            "border-sky-600 bg-sky-200/75",
+                            "border-pink-600 bg-pink-200/75",
+                            "border-amber-500 bg-yellow-200/75",
+                          ];
+                          return (
+                            <button
+                              key={`${p.id}-${copyIdx}-${itemIdx}`}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const btnRect = e.currentTarget.getBoundingClientRect();
+                                const rawX = btnRect.left + btnRect.width / 2;
+                                const rawY = btnRect.top + btnRect.height / 2;
+                                const xPx = Math.min(
+                                  window.innerWidth - 185,
+                                  Math.max(185, rawX)
+                                );
+                                const yPx = Math.min(
+                                  window.innerHeight - 170,
+                                  Math.max(170, rawY)
+                                );
+                                selectPartner(idx);
+                                setOpenedBubble((prev) =>
+                                  prev?.partner.id === p.id
+                                    ? null
+                                    : { partner: p, xPx, yPx }
+                                );
+                              }}
+                              className={`group relative shrink-0 flex flex-col items-center cursor-pointer transition-transform ${
+                                isSelected ? "scale-105" : "hover:scale-105 opacity-95"
+                              }`}
+                            >
+                              <div
+                                className={`relative w-20 h-20 sm:w-28 sm:h-28 rounded-full flex items-center justify-center p-1.5 sm:p-2 border-4 transition-all ${
+                                  isSelected
+                                    ? "border-slate-900 bg-white shadow-[0_0_0_3px_#facc15,4px_4px_0_#0f172a]"
+                                    : `${ringColors[idx % ringColors.length]} shadow-[3px_3px_0_#0f172a] sm:shadow-[4px_4px_0_#0f172a]`
+                                }`}
+                              >
+                                <div className="absolute top-1.5 left-3 w-3.5 h-1.5 sm:top-2 sm:left-3.5 sm:w-4 sm:h-2 rounded-full bg-white/90 -rotate-25 pointer-events-none" />
+                                <div className="relative w-14 h-14 sm:w-20 sm:h-20 bg-white rounded-xl overflow-hidden border-2 border-slate-900 flex items-center justify-center p-1">
+                                  {p.logo ? (
+                                    <Image
+                                      src={p.logo}
+                                      alt={p.shortName}
+                                      fill
+                                      className={`object-contain ${
+                                        p.id === "coding-club-rvce" ? "scale-[1.8]" : "p-0.5"
+                                      }`}
+                                    />
+                                  ) : (
+                                    <span
+                                      className="font-pixel text-[6px] sm:text-[7px] text-center px-0.5"
+                                      style={{ color: p.accent }}
+                                    >
+                                      {p.shortName.slice(0, 6)}
+                                    </span>
+                                  )}
+                                </div>
+                                {tagText && (
+                                  <span
+                                    className={`absolute -top-2 right-0 px-1 sm:px-1.5 py-0.5 font-pixel text-[5px] sm:text-[7px] border-2 border-slate-900 ${
+                                      tagText === "ALLIES"
+                                        ? "bg-emerald-300 text-slate-900"
+                                        : "bg-sky-300 text-slate-900"
+                                    } ${isSelected ? "animate-bounce" : ""}`}
+                                  >
+                                    {tagText}
+                                  </span>
+                                )}
+                              </div>
+
+                              <span className="mt-1.5 sm:mt-2 px-1.5 sm:px-2 py-0.5 bg-white border-2 border-slate-900 font-pixel text-[6px] sm:text-[8px] text-slate-900 shadow-[2px_2px_0_#0f172a] whitespace-nowrap">
+                                {p.shortName}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Expanded Bubble Burst Info Card — rendered with fixed viewport clamping so it is never clipped */}
+            {openedBubble && (() => {
+                const p = openedBubble.partner;
+                const isMainSociety =
+                  p.id === "techsoc-iiitbh" || p.id === "ars-iiitbh";
+                const tagText = isMainSociety
+                  ? null
+                  : p.role === "community-partner"
+                    ? "ALLIES"
+                    : "Co-Org";
+                return (
+                  <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none sm:pointer-events-none"
+                    onClick={() => setOpenedBubble(null)}
+                  >
+                    <motion.div
+                      key={p.id}
+                      initial={state.reducedMotion ? false : { opacity: 0, scale: 0.72 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ type: "spring", stiffness: 360, damping: 24 }}
+                      onClick={(e) => e.stopPropagation()}
+                      style={
+                        {
+                          "--bx": `${openedBubble.xPx}px`,
+                          "--by": `${openedBubble.yPx}px`,
+                        } as React.CSSProperties
+                      }
+                      className="pointer-events-auto relative sm:fixed sm:left-[var(--bx)] sm:top-[var(--by)] sm:-translate-x-1/2 sm:-translate-y-1/2 z-[100] w-[min(92vw,330px)] rounded-none bg-white border-4 border-slate-900 p-3.5 sm:p-4 shadow-[0_18px_40px_rgba(15,23,42,0.45),6px_6px_0_#facc15]"
+                    >
+                    <button
+                      type="button"
+                      onClick={() => setOpenedBubble(null)}
+                      aria-label="Close bubble info"
+                      className="absolute -top-2.5 -right-2.5 w-7 h-7 bg-rose-500 hover:bg-rose-600 text-white border-2 border-slate-900 font-pixel text-[9px] flex items-center justify-center shadow-[2px_2px_0_#0f172a] cursor-pointer"
+                    >
+                      ✕
+                    </button>
+
+                    <div className="flex items-center gap-3 mb-2.5">
+                      <div className="relative w-12 h-12 bg-white border-2 border-slate-900 shrink-0 overflow-hidden shadow-[2px_2px_0_#0f172a] flex items-center justify-center">
+                        {p.logo && (
+                          <Image
+                            src={p.logo}
+                            alt={p.name}
+                            fill
+                            className={`object-contain ${
+                              p.id === "coding-club-rvce" ? "scale-[1.8]" : "p-1"
+                            }`}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        {tagText && (
+                          <span
+                            className={`inline-block px-1.5 py-0.5 border border-slate-900 font-pixel text-[6px] text-slate-900 mb-0.5 ${
+                              tagText === "ALLIES" ? "bg-emerald-300" : "bg-sky-300"
                             }`}
                           >
-                            <div className="absolute top-2.5 left-4 w-5 h-2.5 rounded-full bg-white/90 -rotate-25 pointer-events-none" />
-                            <div className="relative w-20 h-16 sm:w-24 sm:h-20 bg-white rounded-lg overflow-hidden border-2 border-slate-900">
-                              <Image
-                                src={p.logo}
-                                alt={p.shortName}
-                                fill
-                                className={`object-contain ${
-                                  p.id === "coding-club-rvce" ? "scale-[1.8]" : "p-1"
-                                }`}
-                              />
-                            </div>
-                            {bubbleTag && (
-                              <span
-                                className={`absolute -top-2 right-0 px-2 py-0.5 font-pixel text-[7px] border-2 border-slate-900 ${
-                                  bubbleTag === "ALLIES"
-                                    ? "bg-emerald-300 text-slate-900"
-                                    : "bg-sky-300 text-slate-900"
-                                } ${isSelected ? "animate-bounce" : ""}`}
-                              >
-                                {bubbleTag}
-                              </span>
-                            )}
-                          </div>
-
-                          <span className="mt-2 px-2 py-0.5 bg-white border-2 border-slate-900 font-pixel text-[8px] sm:text-[9px] text-slate-900 shadow-[2px_2px_0_#0f172a]">
-                            {p.shortName}
+                            {tagText}
                           </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
+                        )}
+                        <h3 className="font-pixel text-[10px] sm:text-xs text-slate-900 leading-snug">
+                          {p.name}
+                        </h3>
+                        <p className="font-pixel text-[7px] text-sky-700 mt-0.5 truncate">
+                          {p.tagline}
+                        </p>
+                      </div>
+                    </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  selectPartner((selectedIdx + 1) % PARTNERS_DATA.length)
-                }
-                className="shrink-0 p-2 sm:p-3 bg-yellow-300 border-4 border-slate-900 text-slate-900 hover:bg-yellow-400 shadow-[3px_3px_0_#0f172a] cursor-pointer"
-                aria-label="Next Partner Bubble"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
+                    <p className="font-vt323 text-lg text-slate-800 leading-snug mb-2.5">
+                      {p.id === "techsoc-iiitbh"
+                        ? "Official Technical Society of IIIT Bhubaneswar, hosting Craft N Code '26, Code Kombat & CTF Arena."
+                        : p.id === "ars-iiitbh"
+                          ? "Automation & Robotics Society of IIIT Bhubaneswar, powering Bot Bowl, Flytron & Robo Rash."
+                          : p.description}
+                    </p>
+
+                    {!isMainSociety && p.highlights.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mb-2.5">
+                        {p.highlights.map((h) => (
+                          <span
+                            key={h}
+                            className="px-2 py-0.5 bg-yellow-100 border border-slate-900 font-pixel text-[6px] text-slate-900"
+                          >
+                            ★ {h}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {p.links.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
+                        {p.links.map((lnk) => (
+                          <a
+                            key={lnk.label}
+                            href={lnk.url}
+                            target={lnk.url.startsWith("http") ? "_blank" : undefined}
+                            rel="noreferrer"
+                            onClick={() => playSfx("coin")}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-400 hover:bg-sky-300 border-2 border-slate-900 font-pixel text-[7px] text-slate-900 font-bold shadow-[2px_2px_0_#0f172a]"
+                          >
+                            <span>{lnk.label}</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    </motion.div>
+                  </div>
+                );
+              })()}
 
             {/* Flying Friendship Particles & Floating Popups */}
             {particles.map((pt) => (
@@ -592,8 +874,14 @@ export function PartnerSelectWorld() {
 
             {/* Floor Friendship Squad */}
             <div className="relative h-16 mt-2 border-t-4 border-emerald-700 bg-[#d97706]/25 flex items-end justify-between px-4 pb-1">
-              <div
-                className="absolute bottom-1 -translate-x-1/2 transition-all duration-75"
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  spawnFriendshipBurst(bubX);
+                }}
+                title="Click for Friendship High-Five!"
+                className="absolute bottom-1 -translate-x-1/2 transition-all duration-75 cursor-pointer hover:scale-110 active:scale-95"
                 style={{ left: `${bubX}%` }}
               >
                 <PixelBubbleDragon
@@ -602,7 +890,7 @@ export function PartnerSelectWorld() {
                   reducedMotion={state.reducedMotion}
                   party={isOverdrive}
                 />
-              </div>
+              </button>
 
               <div className="mx-auto flex items-end gap-4">
                 <MiniGhostFriend color="#ec4899" />
@@ -610,142 +898,23 @@ export function PartnerSelectWorld() {
                 <MiniInvaderFriend color="#0284c7" />
               </div>
 
-              <div className="ml-auto">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  spawnFriendshipBurst(86);
+                }}
+                title="Click for Friendship High-Five!"
+                className="ml-auto cursor-pointer hover:scale-110 active:scale-95 transition-transform"
+              >
                 <PixelBubbleDragon
                   variant="bob"
                   facing="left"
                   reducedMotion={state.reducedMotion}
                   party={isOverdrive}
                 />
-              </div>
-            </div>
-          </div>
-
-          {/* Friendship Co-Op Controls */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-slate-200">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setBubFacing("left");
-                  setBubX((x) => Math.max(8, x - 7));
-                }}
-                className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 border-2 border-slate-900 text-slate-900 font-pixel text-[8px] cursor-pointer"
-              >
-                ← MOVE BUB
-              </button>
-              <button
-                type="button"
-                onClick={() => spawnFriendshipBurst(bubX)}
-                className="px-4 py-2 bg-pink-500 hover:bg-pink-400 text-white font-pixel text-[8px] sm:text-[9px] font-bold border-2 border-slate-900 shadow-[3px_3px_0_#0f172a] cursor-pointer flex items-center gap-1.5 active:translate-y-0.5"
-              >
-                <Sparkles className="w-3.5 h-3.5" /> FRIENDSHIP HIGH-FIVE! ♥ (SPACE)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setBubFacing("right");
-                  setBubX((x) => Math.min(88, x + 7));
-                }}
-                className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 border-2 border-slate-900 text-slate-900 font-pixel text-[8px] cursor-pointer"
-              >
-                MOVE BUB →
               </button>
             </div>
-            <span className="font-vt323 text-xl text-slate-700">
-              Active Ally: <strong className="text-sky-700">{activePartner.shortName}</strong>
-            </span>
-          </div>
-
-          {/* All 3 Partner Cards Shown in Rows — Selected Row Highlighted & Prominent */}
-          <div className="mt-5 flex flex-col gap-4">
-            {PARTNERS_DATA.map((p, idx) => {
-              const isSelected = idx === selectedIdx;
-              return (
-                <div
-                  key={p.id}
-                  onClick={() => selectPartner(idx)}
-                  className={`border-4 cursor-pointer transition-all duration-300 flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                    isSelected
-                      ? "p-5 sm:p-6 bg-gradient-to-r from-amber-100 via-yellow-50 to-pink-50 border-slate-900 scale-[1.015] shadow-[0_0_0_4px_#facc15,10px_10px_0_#0f172a] z-10"
-                      : "p-3.5 sm:p-4 bg-white/80 border-slate-400 opacity-75 hover:opacity-100 hover:border-slate-900 shadow-[3px_3px_0_#0f172a]"
-                  }`}
-                >
-                  <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
-                    <div
-                      className={`relative bg-white border-2 border-slate-900 shrink-0 p-1.5 ${
-                        isSelected ? "w-20 h-20 shadow-[3px_3px_0_#0f172a]" : "w-14 h-14"
-                      }`}
-                    >
-                      <Image
-                        src={p.logo}
-                        alt={p.name}
-                        fill
-                        className="object-contain p-1"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <p
-                          className={`font-pixel text-slate-900 leading-snug ${
-                            isSelected ? "text-xs sm:text-sm" : "text-[10px]"
-                          }`}
-                        >
-                          {p.name}
-                        </p>
-                        {isSelected && (
-                          <span className="px-2 py-0.5 bg-pink-500 text-white font-pixel text-[7px] border border-slate-900">
-                            SELECTED ♥
-                          </span>
-                        )}
-                      </div>
-                      <p
-                        className={`font-vt323 text-slate-800 leading-snug ${
-                          isSelected ? "text-xl mb-2" : "text-lg line-clamp-1"
-                        }`}
-                      >
-                        {p.description}
-                      </p>
-                      {isSelected && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {p.highlights.map((h) => (
-                            <span
-                              key={h}
-                              className="px-2 py-0.5 bg-white border border-slate-900 font-pixel text-[7px] text-slate-900"
-                            >
-                              ★ {h}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 shrink-0">
-                    {p.links.map((lnk, i) => (
-                      <a
-                        key={i}
-                        href={lnk.url}
-                        target={lnk.url.startsWith("http") ? "_blank" : undefined}
-                        rel="noreferrer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playSfx("coin");
-                        }}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 border-2 border-slate-900 font-pixel text-[8px] shadow-[2px_2px_0_#0f172a] ${
-                          isSelected
-                            ? "bg-sky-400 hover:bg-sky-300 text-slate-900 font-bold"
-                            : "bg-slate-100 hover:bg-sky-200 text-slate-900"
-                        }`}
-                      >
-                        <span>{lnk.label}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </section>
 
@@ -795,15 +964,19 @@ export function PartnerSelectWorld() {
                       </div>
 
                       <div className="flex items-center gap-4 mb-3">
-                        <div className="relative w-20 h-20 bg-white border-4 border-slate-900 shrink-0 overflow-hidden shadow-[3px_3px_0_#0f172a]">
-                          <Image
-                            src={p.logo}
-                            alt={p.name}
-                            fill
-                            className={`object-contain ${
-                              p.id === "coding-club-rvce" ? "scale-[1.8]" : "p-1"
-                            }`}
-                          />
+                        <div className="relative w-20 h-20 bg-white border-4 border-slate-900 shrink-0 overflow-hidden shadow-[3px_3px_0_#0f172a] flex items-center justify-center">
+                          {p.logo ? (
+                            <Image
+                              src={p.logo}
+                              alt={p.name}
+                              fill
+                              className="object-contain p-1"
+                            />
+                          ) : (
+                            <span className="font-pixel text-[9px] text-slate-900 text-center px-1">
+                              {p.shortName.slice(0, 6)}
+                            </span>
+                          )}
                         </div>
                         <div>
                           <h3 className="font-pixel text-xs sm:text-sm text-slate-900 leading-snug">
@@ -875,7 +1048,7 @@ export function PartnerSelectWorld() {
           </div>
 
           {coOrganisers.length > 2 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
               {coOrganisers.slice(2).map((p) => (
                 <div
                   key={p.id}
@@ -892,15 +1065,24 @@ export function PartnerSelectWorld() {
                     </div>
 
                     <div className="flex items-center gap-4 mb-3">
-                      <div className="relative w-20 h-20 bg-white border-4 border-slate-900 shrink-0 overflow-hidden shadow-[3px_3px_0_#0f172a]">
-                        <Image
-                          src={p.logo}
-                          alt={p.name}
-                          fill
-                          className={`object-contain ${
-                            p.id === "coding-club-rvce" ? "scale-[1.8]" : "p-1"
-                          }`}
-                        />
+                      <div className="relative w-20 h-20 bg-white border-4 border-slate-900 shrink-0 overflow-hidden shadow-[3px_3px_0_#0f172a] flex items-center justify-center">
+                        {p.logo ? (
+                          <Image
+                            src={p.logo}
+                            alt={p.name}
+                            fill
+                            className={`object-contain ${
+                              p.id === "coding-club-rvce" ? "scale-[1.8]" : "p-1"
+                            }`}
+                          />
+                        ) : (
+                          <span
+                            className="font-pixel text-[9px] text-slate-900 text-center px-1"
+                            style={{ color: p.accent }}
+                          >
+                            {p.shortName.slice(0, 6)}
+                          </span>
+                        )}
                       </div>
                       <div>
                         <h3 className="font-pixel text-sm text-slate-900">{p.name}</h3>
@@ -911,6 +1093,21 @@ export function PartnerSelectWorld() {
                     </div>
 
                     <p className="font-vt323 text-xl text-slate-700">{p.description}</p>
+                    {p.links.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        {p.links.map((l) => (
+                          <a
+                            key={l.label}
+                            href={l.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white font-pixel text-[8px]"
+                          >
+                            {l.label.toUpperCase()} ↗
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -934,13 +1131,22 @@ export function PartnerSelectWorld() {
                 className="bg-white border-4 border-slate-900 p-5 shadow-[6px_6px_0_#0f172a] flex flex-col justify-between gap-3 hover:-translate-y-1 transition-transform"
               >
                 <div className="flex items-center gap-4">
-                  <div className="relative w-24 h-16 bg-white border-2 border-slate-900 shrink-0 p-1">
-                    <Image
-                      src={p.logo}
-                      alt={p.name}
-                      fill
-                      className="object-contain p-1"
-                    />
+                  <div className="relative w-24 h-16 bg-white border-2 border-slate-900 shrink-0 p-1 flex items-center justify-center">
+                    {p.logo ? (
+                      <Image
+                        src={p.logo}
+                        alt={p.name}
+                        fill
+                        className="object-contain p-1"
+                      />
+                    ) : (
+                      <span
+                        className="font-pixel text-[8px] text-center px-1"
+                        style={{ color: p.accent }}
+                      >
+                        {p.shortName.slice(0, 8)}
+                      </span>
+                    )}
                   </div>
                   <div>
                     <span className="inline-block px-2 py-0.5 bg-emerald-200 border border-slate-900 font-pixel text-[7px] text-slate-900 mb-1">
@@ -953,6 +1159,21 @@ export function PartnerSelectWorld() {
                   </div>
                 </div>
                 <p className="font-vt323 text-xl text-slate-700">{p.description}</p>
+                {p.links.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {p.links.map((l) => (
+                      <a
+                        key={l.label}
+                        href={l.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white font-pixel text-[8px]"
+                      >
+                        {l.label.toUpperCase()} ↗
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
 
