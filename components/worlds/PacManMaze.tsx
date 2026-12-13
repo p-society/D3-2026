@@ -305,6 +305,7 @@ export function PacManMaze() {
   const [hudBigDots, setHudBigDots] = useState(8);
   const [hudLives, setHudLives] = useState(3);
   const [hudLevel, setHudLevel] = useState(1);
+  const [mobileGameOpen, setMobileGameOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [onlySaved, setOnlySaved] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
@@ -1585,9 +1586,76 @@ export function PacManMaze() {
             {leftCards}
           </div>
 
-          {/* CENTER: EXACT pac_man_game.html 1:1 CABINET (Stretched to fill column & fit one screen) */}
+          {/* CENTER: Mobile Crazy Launcher Button + Desktop Inline / Mobile Fullscreen Pac-Man Cabinet */}
           <div className="xl:col-span-6 order-1 xl:order-2 flex flex-col items-center w-full">
-            <div className="w-full flex flex-col items-center gap-2 bg-black/90 border-4 border-[#2121ff] p-3 sm:p-4 rounded-xl shadow-[0_0_50px_rgba(33,33,255,0.45)]">
+            {!mobileGameOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx("powerup");
+                  setMobileGameOpen(true);
+                  startGame();
+                }}
+                className="xl:hidden group relative w-full max-w-md overflow-hidden bg-gradient-to-r from-[#04061f] via-[#0b1045] to-[#04061f] border-4 border-[#ffff00] p-4 shadow-[0_0_30px_rgba(255,255,0,0.45),6px_6px_0_#2121ff] active:translate-y-0.5 cursor-pointer mb-2"
+              >
+                <div
+                  className="absolute inset-x-0 top-0 h-1.5"
+                  style={{
+                    backgroundImage:
+                      "repeating-linear-gradient(90deg, #ffff00 0px, #ffff00 14px, #ff007f 14px, #ff007f 28px, #00ffff 28px, #00ffff 42px)",
+                  }}
+                />
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-3 text-left">
+                    <svg viewBox="0 0 16 16" className="w-9 h-9 shrink-0 drop-shadow-[0_0_8px_rgba(255,255,0,0.8)]">
+                      <path d="M8 8 L15 3 A8 8 0 1 0 15 13 Z" fill="#ffff00" />
+                    </svg>
+                    <div>
+                      <p className="font-pac text-base sm:text-lg text-[#ffff00] tracking-wider leading-none whitespace-nowrap">
+                        PLAY D³ PAC-MAN!
+                      </p>
+                      <p className="font-pixel text-[7px] text-[#00ffff] mt-1.5 animate-pulse">
+                        EAT 8 POWER DOTS • TAP TO LAUNCH
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <MiniGhostBadge color="#ff0000" />
+                    <MiniGhostBadge color="#00ffff" />
+                  </div>
+                </div>
+              </button>
+            )}
+
+            <div
+              className={
+                mobileGameOpen
+                  ? "fixed inset-0 z-[90] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-3 touch-none overscroll-none xl:static xl:inset-auto xl:bg-transparent xl:backdrop-blur-none xl:p-0 xl:w-full"
+                  : "hidden xl:flex xl:flex-col xl:items-center w-full"
+              }
+            >
+              {mobileGameOpen && (
+                <div className="xl:hidden w-full max-w-md flex items-center justify-between gap-2 mb-2 shrink-0">
+                  <span className="font-pixel text-[8px] text-[#00ffff]">
+                    SWIPE ANYWHERE TO MOVE
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx("blip");
+                      if (gameRef.current) gameRef.current.paused = true;
+                      setUserPaused(true);
+                      setMobileGameOpen(false);
+                    }}
+                    aria-label="Close Pac-Man game"
+                    className="w-8 h-8 flex items-center justify-center bg-[#ff0000] text-white border-2 border-white font-pixel text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              <div className="w-full max-w-md xl:max-w-none flex flex-col items-center gap-2 bg-black/90 border-4 border-[#2121ff] p-2.5 sm:p-4 rounded-xl shadow-[0_0_50px_rgba(33,33,255,0.45)]">
               {/* Top Arcade Scoreboard */}
               <div className="w-full flex items-center justify-between px-1 font-pixel text-[10px] sm:text-xs">
                 <div>
@@ -1612,7 +1680,7 @@ export function PacManMaze() {
                 onClick={() => {
                   if (powerPopupOpenRef.current) dismissPowerPopupAndResume();
                 }}
-                className={`relative w-full aspect-square xl:aspect-auto xl:h-[clamp(380px,62vh,560px)] max-h-[62vh] bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden ${
+                className={`relative w-full aspect-square xl:aspect-auto xl:h-[clamp(380px,62vh,560px)] max-h-[54dvh] xl:max-h-[62vh] bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden ${
                   gameStarted ? "touch-none" : "touch-pan-y"
                 }`}
               >
@@ -1687,6 +1755,7 @@ export function PacManMaze() {
               <p className="font-pixel text-[7px] text-zinc-400 text-center">
                 ARROWS / WASD / SWIPE TO PLAY
               </p>
+            </div>
             </div>
           </div>
 
