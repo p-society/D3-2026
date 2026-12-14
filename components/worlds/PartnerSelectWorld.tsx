@@ -495,7 +495,7 @@ export function PartnerSelectWorld() {
         ))}
       </div>
 
-      <div className="max-w-6xl mx-auto relative z-10 space-y-10">
+      <div className="max-w-6xl mx-auto relative space-y-10">
         {/* MULTI-ARCADE LIGHT FRIENDSHIP MINI-GAME ARENA */}
         <section className="bg-white/95 border-4 border-slate-900 p-4 sm:p-6 shadow-[8px_8px_0_#0f172a] relative overflow-hidden">
           <div
@@ -516,7 +516,7 @@ export function PartnerSelectWorld() {
             </div>
 
             {/* Live Friendship Combo Meter */}
-            <div className="flex items-center gap-2 min-w-[200px] sm:min-w-[250px]">
+            <div className="flex items-center gap-2 min-w-[140px] flex-1 max-w-[260px]">
               <Zap
                 className={`w-4 h-4 shrink-0 ${
                   isOverdrive ? "text-pink-600 animate-spin" : "text-amber-500"
@@ -671,9 +671,10 @@ export function PartnerSelectWorld() {
                                   window.innerWidth - 185,
                                   Math.max(185, rawX)
                                 );
+                                const maxY = Math.max(240, window.innerHeight - 210);
                                 const yPx = Math.min(
-                                  window.innerHeight - 170,
-                                  Math.max(170, rawY)
+                                  maxY,
+                                  Math.max(240, rawY)
                                 );
                                 selectPartner(idx);
                                 setOpenedBubble((prev) =>
@@ -751,7 +752,7 @@ export function PartnerSelectWorld() {
                     : "Co-Org";
                 return (
                   <div
-                    className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none sm:pointer-events-none"
+                    className="fixed inset-0 z-[110] flex items-start sm:items-center justify-center pt-18 sm:pt-4 p-4 bg-slate-950/45 backdrop-blur-[1px] overflow-y-auto sm:overflow-visible sm:bg-transparent sm:backdrop-blur-none sm:pointer-events-none"
                     onClick={() => setOpenedBubble(null)}
                   >
                     <motion.div
@@ -766,7 +767,7 @@ export function PartnerSelectWorld() {
                           "--by": `${openedBubble.yPx}px`,
                         } as React.CSSProperties
                       }
-                      className="pointer-events-auto relative sm:fixed sm:left-[var(--bx)] sm:top-[var(--by)] sm:-translate-x-1/2 sm:-translate-y-1/2 z-[100] w-[min(92vw,330px)] rounded-none bg-white border-4 border-slate-900 p-3.5 sm:p-4 shadow-[0_18px_40px_rgba(15,23,42,0.45),6px_6px_0_#facc15]"
+                      className="my-auto sm:my-0 pointer-events-auto relative sm:fixed sm:left-[var(--bx)] sm:top-[var(--by)] sm:-translate-x-1/2 sm:-translate-y-1/2 z-[110] w-[min(92vw,330px)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-none bg-white border-4 border-slate-900 p-3.5 sm:p-4 shadow-[0_18px_40px_rgba(15,23,42,0.45),6px_6px_0_#facc15]"
                     >
                     <button
                       type="button"
@@ -813,7 +814,7 @@ export function PartnerSelectWorld() {
                       {p.id === "techsoc-iiitbh"
                         ? "Official Technical Society of IIIT Bhubaneswar, hosting Craft N Code '26, Code Kombat & CTF Arena."
                         : p.id === "ars-iiitbh"
-                          ? "Automation & Robotics Society of IIIT Bhubaneswar, powering Bot Bowl, Flytron & Robo Rash."
+                          ? "The Automation & Robotics Society of IIIT Bhubaneswar, powering Bot Bowl, Flytron & Robo Rash."
                           : p.description}
                     </p>
 
@@ -978,8 +979,8 @@ export function PartnerSelectWorld() {
                             </span>
                           )}
                         </div>
-                        <div>
-                          <h3 className="font-pixel text-xs sm:text-sm text-slate-900 leading-snug">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-pixel text-xs sm:text-sm text-slate-900 leading-snug break-words">
                             {p.name}
                           </h3>
                           <p
@@ -1084,8 +1085,8 @@ export function PartnerSelectWorld() {
                           </span>
                         )}
                       </div>
-                      <div>
-                        <h3 className="font-pixel text-sm text-slate-900">{p.name}</h3>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-pixel text-xs sm:text-sm text-slate-900 break-words leading-snug">{p.name}</h3>
                         <p className="font-pixel text-[8px] text-sky-700 mt-1">
                           {p.tagline}
                         </p>
@@ -1148,11 +1149,11 @@ export function PartnerSelectWorld() {
                       </span>
                     )}
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <span className="inline-block px-2 py-0.5 bg-emerald-200 border border-slate-900 font-pixel text-[7px] text-slate-900 mb-1">
                       ALLIES
                     </span>
-                    <h3 className="font-pixel text-sm text-slate-900">{p.name}</h3>
+                    <h3 className="font-pixel text-xs sm:text-sm text-slate-900 break-words leading-snug">{p.name}</h3>
                     <p className="font-pixel text-[8px] text-emerald-700 mt-1">
                       {p.tagline}
                     </p>

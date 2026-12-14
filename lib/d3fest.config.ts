@@ -169,7 +169,7 @@ export const FEST_CONFIG = {
       bannerBadge: "DESIGN SPRINT!"
     },
 
-    // ----------------- ROBOTICS EVENTS (ARS) -----------------
+    // ----------------- ROBOTICS EVENTS (TARS) -----------------
     {
       id: "bot-bowl",
       level: "LEVEL 06",
@@ -276,7 +276,7 @@ export const FEST_CONFIG = {
       title: "EXPERIENCE CENTER",
       subtitle: "STEP IN. EXPERIENCE THE FUTURE.",
       category: "Robotics (Tars) events",
-      description: "An immersive zone where technology comes alive. Explore interactive demos, live robotics showcases, and hands-on automation experiences built by the Automation & Robotics Society.",
+      description: "An immersive zone where technology comes alive. Explore interactive demos, live robotics showcases, and hands-on automation experiences built by The Automation & Robotics Society.",
       date: "TBA",
       time: "TBA",
       venue: "TBA",
@@ -338,7 +338,7 @@ export const FEST_CONFIG = {
       title: "MECHLAB.IO",
       subtitle: "EMBEDDED & AUTONOMOUS SYSTEMS",
       category: "Workshops & Tech Talk",
-      description: "Comprehensive hands-on workshop presented by the Automation and Robotics Society on Embedded Systems, IoT, RPA, Computer Vision, and Autonomous Navigation.",
+      description: "Comprehensive hands-on workshop presented by The Automation and Robotics Society on Embedded Systems, IoT, RPA, Computer Vision, and Autonomous Navigation.",
       date: "TBA",
       time: "TBA",
       venue: "TBA",
@@ -350,7 +350,7 @@ export const FEST_CONFIG = {
         "IoT Sensor Integration",
         "Real-World Robotics Testing"
       ],
-      bannerBadge: "ARS MASTERCLASS!"
+      bannerBadge: "TARS MASTERCLASS!"
     },
 
     // ----------------- CEREMONIES -----------------

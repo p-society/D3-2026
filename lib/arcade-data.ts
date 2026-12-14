@@ -176,6 +176,7 @@ export type AchievementId =
   | "treasure-hunter"
   | "arcade-explorer"
   | "quest-planner"
+  | "pacman-master"
   | "konami-master";
 
 export type ArcadeThemeId = "neon" | "gameboy" | "synthwave" | "amber" | "clean";
@@ -292,8 +293,14 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: "quest-planner",
     name: "Quest Planner",
-    description: "Bookmark 3+ events to your personal D³ Quest Log.",
+    description: "Save 3+ events to My Quests on the Events page.",
     reward: 15,
+  },
+  {
+    id: "pacman-master",
+    name: "Maze Champion",
+    description: "Complete a full level in D³ Pac-Man on the Events page.",
+    reward: 25,
   },
   {
     id: "konami-master",

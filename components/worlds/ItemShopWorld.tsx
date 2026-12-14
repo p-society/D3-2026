@@ -37,10 +37,10 @@ interface FloatingSparkle {
 }
 
 const SHELF_POSITIONS: { itemIdx: number; x: number; y: number; accent: string }[] = [
-  { itemIdx: 0, x: 46, y: 36, accent: "#ec4899" },
-  { itemIdx: 1, x: 75, y: 36, accent: "#0284c7" },
-  { itemIdx: 2, x: 48, y: 65, accent: "#eab308" },
-  { itemIdx: 3, x: 78, y: 65, accent: "#16a34a" },
+  { itemIdx: 0, x: 50, y: 36, accent: "#ec4899" },
+  { itemIdx: 1, x: 79, y: 36, accent: "#0284c7" },
+  { itemIdx: 2, x: 52, y: 65, accent: "#eab308" },
+  { itemIdx: 3, x: 81, y: 65, accent: "#16a34a" },
 ];
 
 function parsePrice(priceStr: string): number {
@@ -404,7 +404,7 @@ export function ItemShopWorld() {
         <div
           ref={floorRef}
           onClick={handleFloorClick}
-          className="relative w-full h-[480px] sm:h-[540px] bg-white border-4 border-slate-900 shadow-[8px_8px_0_#0f172a] overflow-hidden cursor-crosshair select-none"
+          className="relative w-full h-[clamp(360px,62dvh,560px)] bg-white border-4 border-slate-900 shadow-[8px_8px_0_#0f172a] overflow-hidden cursor-crosshair select-none"
           style={{
             backgroundImage:
               "linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)",
@@ -462,7 +462,7 @@ export function ItemShopWorld() {
               playSfx("coin");
               setCheckoutOpen(true);
             }}
-            className="absolute left-3 sm:left-6 top-[22%] flex items-center gap-2 z-20 cursor-pointer"
+            className="absolute left-1.5 sm:left-6 top-[23%] sm:top-[22%] flex items-center gap-1.5 sm:gap-2 z-20 cursor-pointer scale-[0.72] origin-top-left sm:scale-100"
           >
             <div className="flex flex-col items-center">
               {nearShopkeeper ? (
@@ -511,16 +511,16 @@ export function ItemShopWorld() {
                   openItemInspect(item);
                 }}
                 style={{ left: `${shelf.x}%`, top: `${shelf.y}%`, borderColor: shelf.accent }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 w-28 sm:w-36 bg-white hover:bg-yellow-50 border-4 p-2 shadow-[4px_4px_0_#0f172a] flex flex-col items-center z-20 cursor-pointer transition-transform ${
+                className={`absolute -translate-x-1/2 -translate-y-1/2 w-[clamp(68px,21vw,144px)] bg-white hover:bg-yellow-50 border-[3px] sm:border-4 p-1 sm:p-2 shadow-[3px_3px_0_#0f172a] sm:shadow-[4px_4px_0_#0f172a] flex flex-col items-center z-20 cursor-pointer transition-transform ${
                   isNear ? "scale-105 ring-4 ring-yellow-300" : "hover:scale-105"
                 }`}
               >
                 {isNear && (
-                  <span className="absolute -top-5 px-2 py-0.5 bg-[#22c55e] text-white font-pixel text-[6px] border border-slate-900 animate-bounce whitespace-nowrap">
+                  <span className="absolute -top-4 sm:-top-5 px-1.5 sm:px-2 py-0.5 bg-[#22c55e] text-white font-pixel text-[5px] sm:text-[6px] border border-slate-900 animate-bounce whitespace-nowrap">
                     PRESS [E] OR CLICK
                   </span>
                 )}
-                <div className="relative w-14 h-12 sm:w-16 sm:h-14 mb-1">
+                <div className="relative w-9 h-8 sm:w-16 sm:h-14 mb-0.5 sm:mb-1">
                   <Image
                     src={item.image}
                     alt={item.name}
@@ -741,11 +741,11 @@ export function ItemShopWorld() {
       {/* FULL INVENTORY CATALOG MODAL (Navbar-safe) */}
       {catalogOpen && (
         <div
-          className="fixed inset-0 z-[90] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6"
+          className="fixed inset-0 z-[90] bg-slate-900/75 backdrop-blur-sm flex items-start justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6 overflow-y-auto"
           onClick={() => setCatalogOpen(false)}
         >
           <div
-            className="w-full max-w-5xl max-h-[calc(100vh-5.5rem)] overflow-y-auto bg-white text-slate-900 border-4 border-slate-900 p-5 sm:p-6 shadow-2xl"
+            className="my-auto w-full max-w-5xl max-h-[calc(100dvh-5.5rem)] overflow-y-auto bg-white text-slate-900 border-4 border-slate-900 p-4 sm:p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-5">
@@ -828,11 +828,11 @@ export function ItemShopWorld() {
       {/* CHECKOUT COUNTER / BASKET MODAL (Navbar-safe) */}
       {checkoutOpen && (
         <div
-          className="fixed inset-0 z-[94] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4"
+          className="fixed inset-0 z-[94] bg-slate-900/80 backdrop-blur-sm flex items-start justify-center pt-18 sm:pt-20 pb-4 px-4 overflow-y-auto"
           onClick={() => setCheckoutOpen(false)}
         >
           <div
-            className="w-full max-w-xl max-h-[calc(100vh-5.5rem)] overflow-y-auto bg-white text-slate-900 border-4 border-slate-900 p-5 sm:p-6 shadow-2xl"
+            className="my-auto w-full max-w-xl max-h-[calc(100dvh-5.5rem)] overflow-y-auto bg-white text-slate-900 border-4 border-slate-900 p-4 sm:p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-4">
@@ -961,11 +961,11 @@ export function ItemShopWorld() {
       {/* INDIVIDUAL ITEM INSPECT MODAL (Navbar-safe) */}
       {selectedItem && (
         <div
-          className="fixed inset-0 z-[95] bg-slate-900/80 flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4"
+          className="fixed inset-0 z-[95] bg-slate-900/80 flex items-start justify-center pt-18 sm:pt-20 pb-4 px-4 overflow-y-auto"
           onClick={() => setSelectedItem(null)}
         >
           <div
-            className="w-full max-w-lg max-h-[calc(100vh-5.5rem)] overflow-y-auto bg-white text-slate-900 border-4 border-slate-900 p-5"
+            className="my-auto w-full max-w-lg max-h-[calc(100dvh-5.5rem)] overflow-y-auto bg-white text-slate-900 border-4 border-slate-900 p-4 sm:p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-4">

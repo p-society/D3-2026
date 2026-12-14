@@ -248,6 +248,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         HIDDEN_COIN_IDS.every((c) => updated.collectedCoinIds.includes(c))
       );
       tryAward("quest-planner", updated.savedEventIds.length >= 3);
+      tryAward(
+        "pacman-master",
+        updated.collectedCoinIds.includes("pacman-level-clear")
+      );
       tryAward("konami-master", updated.konamiUnlocked);
 
       if (newlyUnlocked.length > 0) {

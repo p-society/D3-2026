@@ -13,7 +13,7 @@ const EXTRA_PHOTOS = [
   { src: "/gallery/IMG_4595.JPG", title: "Hackathon Energy" },
   { src: "/gallery/IMG_4677.JPG", title: "Robotics Arena" },
   { src: "/gallery/IMG_4902.JPG", title: "Winners & Trophies" },
-  { src: "/gallery/IMG_5140.JPG", title: "IIIT-BH TechSoc & ARS" },
+  { src: "/gallery/IMG_5140.JPG", title: "IIIT-BH TechSoc & TARS" },
 ];
 
 const ALL_PHOTOS = [...GALLERY_IMAGES, ...EXTRA_PHOTOS];
@@ -93,11 +93,11 @@ export default function GalleryPage() {
       {/* Lightbox (Fits cleanly below top navbar on all screens) */}
       {lightboxIdx !== null && (
         <div
-          className="fixed inset-0 z-[100] bg-black/92 backdrop-blur-md flex items-center justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6 overscroll-contain"
+          className="fixed inset-0 z-[100] bg-black/92 backdrop-blur-md flex items-start sm:items-center justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6 overflow-y-auto overscroll-contain"
           onClick={() => setLightboxIdx(null)}
         >
           <div
-            className="relative w-full max-w-4xl max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] flex flex-col bg-[#070514] border-4 border-[#ffe600] p-3 sm:p-4 overflow-hidden"
+            className="my-auto relative w-full max-w-4xl max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6rem)] flex flex-col bg-[#070514] border-4 border-[#ffe600] p-3 sm:p-4 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2.5 shrink-0">
@@ -114,7 +114,7 @@ export default function GalleryPage() {
               </button>
             </div>
 
-            <div className="relative w-full h-[50vh] sm:h-[58vh] min-h-[200px] bg-black shrink-0">
+            <div className="relative w-full h-[clamp(160px,50dvh,520px)] bg-black shrink-0">
               <Image
                 src={ALL_PHOTOS[lightboxIdx].src}
                 alt={ALL_PHOTOS[lightboxIdx].title}

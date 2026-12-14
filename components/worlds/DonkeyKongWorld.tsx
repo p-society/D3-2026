@@ -593,7 +593,7 @@ interface RollingBarrel {
   blue: boolean;
 }
 
-const TOTAL_TIERS = 7;
+const TOTAL_TIERS = 8;
 
 export function DonkeyKongWorld() {
   const router = useRouter();
@@ -936,19 +936,78 @@ export function DonkeyKongWorld() {
   const altitudeMeters = Math.min(25, Math.round(scrollPct * 25));
   const featuredImg = GALLERY_IMAGES[featuredGalleryIdx] ?? GALLERY_IMAGES[0];
 
+  // Auto-advance highlight slideshow on desktop (when compact marquee is hidden)
+  useEffect(() => {
+    if (state.reducedMotion || lightboxImg) return;
+    const id = window.setInterval(() => {
+      const el = galleryTrackRef.current;
+      if (!el || el.scrollWidth === 0) {
+        setFeaturedGalleryIdx((i) => (i + 1) % GALLERY_IMAGES.length);
+      }
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, [state.reducedMotion, lightboxImg]);
+
+  // Single-row endless marquee for Tier 6 on compact/mobile screens (synced 1:1 with slideshow order)
+  const galleryTrackRef = useRef<HTMLDivElement | null>(null);
+  const galleryOffsetRef = useRef(0);
+  const galleryTouchXRef = useRef<number | null>(null);
+  const galleryPausedRef = useRef(false);
+  const lastSyncedGalleryIdxRef = useRef(0);
+
+  const syncSlideshowToMarquee = useCallback(() => {
+    const el = galleryTrackRef.current;
+    if (!el || el.scrollWidth === 0) return;
+    const half = el.scrollWidth / 2;
+    const cardStep = half / GALLERY_IMAGES.length;
+    if (cardStep <= 0) return;
+    const rawIdx = Math.floor((-galleryOffsetRef.current + cardStep * 0.35) / cardStep);
+    const idx =
+      ((rawIdx % GALLERY_IMAGES.length) + GALLERY_IMAGES.length) %
+      GALLERY_IMAGES.length;
+    if (idx !== lastSyncedGalleryIdxRef.current) {
+      lastSyncedGalleryIdxRef.current = idx;
+      setFeaturedGalleryIdx(idx);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (state.reducedMotion || lightboxImg) return;
+    let raf = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const el = galleryTrackRef.current;
+      if (el && !galleryPausedRef.current) {
+        const half = el.scrollWidth / 2;
+        if (half > 0) {
+          galleryOffsetRef.current -= 38 * dt;
+          while (galleryOffsetRef.current <= -half) galleryOffsetRef.current += half;
+          while (galleryOffsetRef.current > 0) galleryOffsetRef.current -= half;
+          el.style.transform = `translate3d(${galleryOffsetRef.current}px, 0, 0)`;
+          syncSlideshowToMarquee();
+        }
+      }
+      raf = window.requestAnimationFrame(step);
+    };
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [state.reducedMotion, lightboxImg, syncSlideshowToMarquee]);
+
   // Reverse-Ascent Tier Transform:
-  // Scrolling DOWN increases `pos`, so `(pos - idx)` goes from negative (above screen) -> 0 (center) -> positive (downward off bottom)!
-  // Everything moves DOWNWARD on screen as Mario climbs UPWARD — creating a mind-bending reverse-scroll climb!
+  // Reverse-Ascent Tier Transform:
+  // Cleanly separates every tier with zero overlap and zero card scrollbars.
   const getTierStyle = (idx: number): React.CSSProperties => {
     const rel = pos - idx;
     const absRel = Math.abs(rel);
-    const ty = state.reducedMotion ? (absRel < 0.5 ? 0 : 120) : rel * 105;
-    const sc = state.reducedMotion ? 1 : Math.max(0.84, 1 - absRel * 0.1);
+    const ty = state.reducedMotion ? (absRel < 0.5 ? 0 : 145) : rel * 145;
+    const sc = state.reducedMotion ? 1 : Math.max(0.86, 1 - absRel * 0.08);
     const rotX = state.reducedMotion
       ? 0
-      : Math.max(-18, Math.min(18, rel * 15));
-    const op = Math.max(0, Math.min(1, 1.15 - absRel * 1.15));
-    const active = absRel < 0.6;
+      : Math.max(-16, Math.min(16, rel * 14));
+    const op = absRel <= 0.6 ? 1 : Math.max(0, 1 - (absRel - 0.6) / 0.25);
+    const active = absRel < 0.5;
     return {
       transform: `perspective(1000px) translate3d(0, ${ty}vh, 0) scale(${sc}) rotateX(${rotX}deg)`,
       opacity: op,
@@ -960,7 +1019,7 @@ export function DonkeyKongWorld() {
   const benchProgress = Math.max(0, Math.min(1, 1 - Math.abs(pos - 2) * 0.9));
 
   return (
-    <div className="relative h-[560vh] bg-transparent text-white">
+    <div className="relative h-[640vh] bg-transparent text-white">
       {/* FIXED ASCENT VIEWPORT (Works reliably even with body overflow-x-hidden) */}
       <div className="fixed inset-0 z-10 overflow-hidden">
         {/* FULLSCREEN SCROLL-DRIVEN 1981 DONKEY KONG 25m WINNING AUTOPLAY BACKGROUND */}
@@ -975,35 +1034,35 @@ export function DonkeyKongWorld() {
 
         {/* TIER 0 (00m): BASE GIRDER — OPEN HERO & MANIFESTO */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(0)}
         >
-          <div className="w-full max-w-5xl py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#06060b]/92 border-l-4 border-[#00e5ff] font-pixel text-[9px] text-[#00e5ff] shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
-                <ArrowUp className="w-3.5 h-3.5 text-[#ffe600] animate-bounce" />
+          <div className="w-full max-w-5xl 2xl:max-w-6xl py-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2 sm:mb-4">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 bg-[#06060b]/92 border-l-4 border-[#00e5ff] font-pixel text-[8.5px] sm:text-[9px] text-[#00e5ff] shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+                <ArrowUp className="w-3.5 h-3.5 text-[#ffe600] animate-bounce shrink-0" />
                 <span>00m // BASE GIRDER — SCROLL DOWN TO CLIMB UP ▲</span>
               </div>
               <CoinCollectible coinId="about-coin-1" amount={5} label="Hidden tower coin 1" />
             </div>
 
-            <div className="inline-block bg-[#06060b]/85 backdrop-blur-[2px] border-l-4 border-[#ff55a3] px-5 py-4 mb-4 shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
-              <h1 className="font-pixel text-3xl sm:text-5xl md:text-6xl text-white tracking-tight mb-2 drop-shadow-[4px_4px_0_#000]">
+            <div className="inline-block max-w-full bg-[#06060b]/85 backdrop-blur-[2px] border-l-4 border-[#ff55a3] px-3 py-2 sm:px-5 sm:py-4 mb-2 sm:mb-4 shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
+              <h1 className="font-pixel text-2xl sm:text-4xl md:text-5xl lg:text-6xl text-white tracking-tight mb-1.5 sm:mb-2 drop-shadow-[4px_4px_0_#000] leading-tight">
                 DREAM. <span className="text-[#ff55a3]">DARE.</span>{" "}
                 <span className="text-[#ffe600]">DEVELOP.</span>
               </h1>
-              <p className="font-vt323 text-2xl sm:text-3xl text-[#00e5ff] drop-shadow-[2px_2px_0_#000]">
+              <p className="font-vt323 text-xl sm:text-2xl lg:text-3xl text-[#00e5ff] drop-shadow-[2px_2px_0_#000] leading-tight">
                 EAST INDIA&apos;S PREMIER TECHFEST AT IIIT BHUBANESWAR
               </p>
             </div>
 
-            <div className="max-w-3xl bg-[#06060b]/92 border-l-4 border-[#ffe600] pl-4 pr-5 py-4 backdrop-blur-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.9)]">
-              <p className="font-pixel text-[9px] text-[#ffe600] flex items-center gap-2 mb-1.5">
+            <div className="max-w-3xl bg-[#06060b]/92 border-l-4 border-[#ffe600] px-4 py-3 sm:px-5 sm:py-4 backdrop-blur-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.9)]">
+              <p className="font-pixel text-[9px] sm:text-[10px] text-[#ffe600] flex items-center gap-2 mb-1.5">
                 <Terminal className="w-4 h-4 text-[#ff1e38]" /> THE D³ MANIFESTO
               </p>
-              <p className="font-vt323 text-xl sm:text-2xl text-white leading-snug">
+              <p className="font-vt323 text-lg sm:text-2xl lg:text-3xl text-white leading-snug">
                 Brought to life by the <strong className="text-[#00e5ff]">Technical Society</strong> and{" "}
-                <strong className="text-[#ff55a3]">Automation and Robotics Society</strong> of{" "}
+                <strong className="text-[#ff55a3]">The Automation and Robotics Society</strong> of{" "}
                 <strong className="text-[#ffe600]">IIIT Bhubaneswar</strong>, D³ is a four-day symphony of arcade
                 aesthetics and futuristic innovation crafted for dreamers, doers, and
                 disruptors.
@@ -1012,25 +1071,25 @@ export function DonkeyKongWorld() {
           </div>
         </div>
 
-        {/* TIER 1 (05m): STEPPED ASCENDING GIRDER PILLARS */}
+        {/* TIER 1 (04m): STEPPED ASCENDING GIRDER PILLARS */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(1)}
         >
-          <div className="w-full max-w-5xl py-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#06060b]/92 border-l-4 border-[#ff55a3] font-pixel text-[9px] text-[#ff55a3] mb-6 shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+          <div className="w-full max-w-5xl 2xl:max-w-6xl py-1">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-[#06060b]/92 border-l-4 border-[#ff55a3] font-pixel text-[9px] sm:text-[10px] text-[#ff55a3] mb-2 sm:mb-5 shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
               <ArrowUp className="w-3.5 h-3.5 text-[#ffe600]" />
               <span>05m // ASCENDING GIRDER PILLARS ({altitudeMeters}m)</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 lg:gap-6 items-end">
               {[
                 {
                   step: "01",
                   name: "DREAM",
                   tag: "REWIND THE PAST",
                   color: "#00e5ff",
-                  lift: "md:translate-y-0",
+                  lift: "lg:translate-y-0",
                   desc: "Channel the iconic energy of 80s coin-op cabinets, synthwave aesthetics, and fearless curiosity.",
                 },
                 {
@@ -1038,7 +1097,7 @@ export function DonkeyKongWorld() {
                   name: "DARE",
                   tag: "ENTER THE ARENA",
                   color: "#ff55a3",
-                  lift: "md:-translate-y-6",
+                  lift: "lg:-translate-y-4",
                   desc: "Step into 24-hour hackathons, 1v1 algorithmic duels, combat bot battles, and cyber CTF arenas.",
                 },
                 {
@@ -1046,28 +1105,28 @@ export function DonkeyKongWorld() {
                   name: "DEVELOP",
                   tag: "FAST-FORWARD THE FUTURE",
                   color: "#ffe600",
-                  lift: "md:-translate-y-12",
+                  lift: "lg:-translate-y-8",
                   desc: "Convert experimental prototypes into scalable software, intelligent automation, and startup solutions.",
                 },
               ].map((p) => (
                 <div key={p.step} className={`transition-transform ${p.lift}`}>
-                  <div className="bg-[#06060b]/92 backdrop-blur-[2px] p-5 border-t-2 border-x border-[#ff55a3]/40 shadow-[0_8px_24px_rgba(0,0,0,0.9)]">
+                  <div className="bg-[#06060b]/92 backdrop-blur-[2px] p-2.5 sm:p-4 lg:p-5 border-t-2 border-x border-[#ff55a3]/40 shadow-[0_8px_24px_rgba(0,0,0,0.9)]">
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-pixel text-[8px] text-white/85">{p.tag}</span>
+                      <span className="font-pixel text-[8px] sm:text-[9px] text-white/85">{p.tag}</span>
                       <span className="font-pixel text-xs" style={{ color: p.color }}>
                         {p.step}
                       </span>
                     </div>
                     <h2
-                      className="font-pixel text-xl mb-1.5 drop-shadow-[2px_2px_0_#000]"
+                      className="font-pixel text-lg sm:text-xl mb-1.5 drop-shadow-[2px_2px_0_#000]"
                       style={{ color: p.color }}
                     >
                       {p.name}
                     </h2>
-                    <p className="font-vt323 text-xl text-white leading-snug">{p.desc}</p>
+                    <p className="font-vt323 text-lg sm:text-xl lg:text-2xl text-white leading-snug">{p.desc}</p>
                   </div>
                   <div
-                    className="h-1.5 w-full"
+                    className="h-1 sm:h-1.5 w-full"
                     style={{ backgroundColor: p.color }}
                   />
                 </div>
@@ -1076,20 +1135,20 @@ export function DonkeyKongWorld() {
           </div>
         </div>
 
-        {/* TIER 2 (10m): DYNAMIC HIGH-SCORE BENCHMARKS */}
+        {/* TIER 2 (08m): DYNAMIC HIGH-SCORE BENCHMARKS */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(2)}
         >
-          <div className="w-full max-w-5xl py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#06060b]/92 border-l-4 border-[#ffe600] font-pixel text-[9px] text-[#ffe600] shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+          <div className="w-full max-w-5xl 2xl:max-w-6xl py-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-5">
+              <span className="inline-flex items-center gap-2 px-3 py-1 bg-[#06060b]/92 border-l-4 border-[#ffe600] font-pixel text-[9px] sm:text-[10px] text-[#ffe600] shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
                 <Trophy className="w-3.5 h-3.5" /> 10m // 2025 HIGH-SCORE BENCHMARKS
               </span>
               <CoinCollectible coinId="about-coin-2" amount={5} label="Hidden tower coin 2" />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 bg-[#06060b]/92 border-y-4 border-[#00e5ff] py-6 px-4 backdrop-blur-[2px] shadow-[0_12px_32px_rgba(0,0,0,0.9)]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 bg-[#06060b]/92 border-y-4 border-[#00e5ff] py-4 sm:py-6 px-3 sm:px-4 backdrop-blur-[2px] shadow-[0_12px_32px_rgba(0,0,0,0.9)]">
               {[
                 { val: FEST_CONFIG.stats.participants, lbl: "PARTICIPANTS", col: "#00e5ff" },
                 { val: FEST_CONFIG.stats.unstopImpressions, lbl: "UNSTOP VIEWS", col: "#ffe600" },
@@ -1110,12 +1169,12 @@ export function DonkeyKongWorld() {
                   }}
                 >
                   <p
-                    className="font-pixel text-lg sm:text-2xl mb-1 drop-shadow-[2px_2px_0_#000]"
+                    className="font-pixel text-xl sm:text-2xl lg:text-3xl mb-1 drop-shadow-[2px_2px_0_#000]"
                     style={{ color: s.col }}
                   >
                     {s.val}
                   </p>
-                  <p className="font-pixel text-[7px] sm:text-[8px] text-white tracking-wider">
+                  <p className="font-pixel text-[8px] sm:text-[9px] text-white tracking-wider">
                     {s.lbl}
                   </p>
                 </div>
@@ -1124,43 +1183,43 @@ export function DonkeyKongWorld() {
           </div>
         </div>
 
-        {/* TIER 3 (15m): ORGANIZING SOCIETIES & CAMPUS ACCOMMODATION */}
+        {/* TIER 3 (12m): ORGANIZING SOCIETIES & CAMPUS ACCOMMODATION */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(3)}
         >
-          <div className="w-full max-w-5xl py-2">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#00e5ff] p-5 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-                <p className="font-pixel text-[9px] text-[#00e5ff] flex items-center gap-2 mb-3">
+          <div className="w-full max-w-5xl 2xl:max-w-6xl py-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-5 lg:gap-6">
+              <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#00e5ff] p-2.5 sm:p-4 lg:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+                <p className="font-pixel text-[9px] sm:text-[10px] text-[#00e5ff] flex items-center gap-2 mb-1.5 sm:mb-3">
                   <Cpu className="w-4 h-4" /> 15m // ORGANIZING SOCIETIES
                 </p>
-                <div className="space-y-3 font-vt323 text-xl text-white">
-                  <div className="flex items-start gap-2.5 border-l-2 border-[#00e5ff] pl-3">
-                    <ShieldCheck className="w-5 h-5 text-[#00e5ff] shrink-0 mt-1" />
+                <div className="space-y-1.5 sm:space-y-3 font-vt323 text-lg sm:text-xl lg:text-2xl text-white leading-tight sm:leading-snug">
+                  <div className="flex items-start gap-2 border-l-2 border-[#00e5ff] pl-2.5 sm:pl-3">
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#00e5ff] shrink-0 mt-0.5 sm:mt-1" />
                     <span>
                       <strong className="text-[#00e5ff]">Technical Society (TechSoc)</strong> — Software hackathons,
                       competitive programming &amp; web3 tracks.
                     </span>
                   </div>
-                  <div className="flex items-start gap-2.5 border-l-2 border-[#ff55a3] pl-3">
-                    <ShieldCheck className="w-5 h-5 text-[#ff55a3] shrink-0 mt-1" />
+                  <div className="flex items-start gap-2 border-l-2 border-[#ff55a3] pl-2.5 sm:pl-3">
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#ff55a3] shrink-0 mt-0.5 sm:mt-1" />
                     <span>
-                      <strong className="text-[#ff55a3]">Automation &amp; Robotics Society (ARS)</strong> — Combat bots,
+                      <strong className="text-[#ff55a3]">The Automation &amp; Robotics Society (TARS)</strong> — Combat bots,
                       autonomous drones &amp; IoT showcases.
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#ffe600] p-5 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-                <p className="font-pixel text-[9px] text-[#ffe600] flex items-center gap-2 mb-3">
-                  <Bed className="w-4 h-4" /> 16m // CAMPUS ACCOMMODATION
+              <div className="bg-[#06060b]/95 backdrop-blur-[2px] border border-white/10 border-t-4 border-t-[#ffe600] p-2.5 sm:p-4 lg:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+                <p className="font-pixel text-[9px] sm:text-[10px] text-[#ffe600] flex items-center gap-2 mb-1.5 sm:mb-3 tracking-wide">
+                  <Bed className="w-4 h-4 shrink-0" /> 16m // CAMPUS ACCOMMODATION
                 </p>
-                <div className="space-y-2.5 font-vt323 text-lg text-zinc-100">
+                <div className="space-y-1 sm:space-y-2.5 font-vt323 text-base sm:text-xl lg:text-2xl text-zinc-100 leading-tight sm:leading-snug">
                   {ACCOMMODATION_INFO.facilities.map((f, i) => (
-                    <div key={i} className="border-b border-[#00e5ff]/25 pb-2">
-                      <strong className="text-[#ffe600]">{f.title}:</strong> {f.desc}
+                    <div key={i} className="border-b border-[#00e5ff]/25 pb-1 sm:pb-2 last:border-b-0 last:pb-0">
+                      <strong className="text-[#ffe600] tracking-wide">{f.title}:</strong> {f.desc}
                     </div>
                   ))}
                 </div>
@@ -1169,70 +1228,95 @@ export function DonkeyKongWorld() {
           </div>
         </div>
 
-        {/* TIER 4 (18m): HOW TO REACH IIIT BHUBANESWAR & QUICK FAQS */}
+        {/* TIER 4 (16m): HOW TO REACH IIIT BHUBANESWAR */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(4)}
         >
-          <div className="w-full max-w-5xl py-2">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#ff55a3] p-5 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-                <p className="font-pixel text-[9px] text-[#ffe600] mb-3">
-                  18m // HOW TO REACH IIIT BHUBANESWAR
-                </p>
-                <div className="space-y-3">
-                  {ACCOMMODATION_INFO.travelModes.map((m, i) => (
-                    <div key={i} className="border-l-2 border-[#ff55a3] pl-3">
-                      <p className="font-pixel text-[8px] text-[#ffe600] flex items-center gap-1.5 mb-0.5">
+          <div className="w-full max-w-3xl py-1">
+            <div className="bg-[#06060b]/95 backdrop-blur-[2px] border-2 border-[#ff55a3]/50 border-t-4 border-t-[#ff55a3] p-4 sm:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+              <p className="font-pixel text-[9px] sm:text-[11px] text-[#ffe600] mb-3 sm:mb-4 tracking-wide flex items-center gap-2">
+                <Train className="w-4 h-4 text-[#ff55a3] shrink-0" />
+                16m // HOW TO REACH IIIT BHUBANESWAR
+              </p>
+              <div className="space-y-3 sm:space-y-4">
+                {ACCOMMODATION_INFO.travelModes.map((m, i) => (
+                  <div
+                    key={i}
+                    className="bg-white/[0.04] border border-white/10 border-l-4 border-l-[#ff55a3] p-3 sm:p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <span className="font-pixel text-[9px] sm:text-[10px] text-[#ffe600] flex items-center gap-1.5">
                         {i === 0 ? (
-                          <Train className="w-3.5 h-3.5" />
+                          <Train className="w-3.5 h-3.5 text-[#ff55a3]" />
                         ) : (
-                          <Plane className="w-3.5 h-3.5" />
+                          <Plane className="w-3.5 h-3.5 text-[#00e5ff]" />
                         )}
-                        <span>
-                          {m.type} — {m.distance}
-                        </span>
-                      </p>
-                      <p className="font-pixel text-[10px] text-white">{m.name}</p>
-                      <p className="font-vt323 text-lg text-zinc-100 leading-tight">
-                        {m.instructions}
-                      </p>
+                        {m.type}
+                      </span>
+                      <span className="font-pixel text-[8px] sm:text-[9px] px-2 py-0.5 bg-[#ff55a3]/20 border border-[#ff55a3]/60 text-[#ff99c8]">
+                        {m.distance}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#00e5ff] p-5 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-                <p className="font-pixel text-[9px] text-[#00e5ff] flex items-center gap-2 mb-3">
-                  <HelpCircle className="w-4 h-4" /> 20m // QUICK FAQS
-                </p>
-                <div className="space-y-2.5">
-                  {ACCOMMODATION_INFO.faqs.map((faq, i) => (
-                    <div key={i} className="border-b border-[#ff55a3]/25 pb-2">
-                      <p className="font-pixel text-[8px] text-[#00e5ff]">Q: {faq.q}</p>
-                      <p className="font-vt323 text-lg text-zinc-100">{faq.a}</p>
-                    </div>
-                  ))}
-                </div>
+                    <p className="font-pixel text-xs sm:text-sm text-white mb-1">{m.name}</p>
+                    <p className="font-vt323 text-lg sm:text-xl lg:text-2xl text-zinc-200 leading-snug">
+                      {m.instructions}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
 
-        {/* TIER 5 (22m): CRT HIGHLIGHT REEL & ARCADE CARTRIDGE FILMSTRIP */}
+        {/* TIER 5 (20m): QUICK FAQS */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(5)}
         >
-          <div className="w-full max-w-5xl py-1 sm:py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 sm:mb-4">
+          <div className="w-full max-w-3xl py-1">
+            <div className="bg-[#06060b]/95 backdrop-blur-[2px] border-2 border-[#00e5ff]/50 border-t-4 border-t-[#00e5ff] p-4 sm:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+              <p className="font-pixel text-[9px] sm:text-[11px] text-[#00e5ff] flex items-center gap-2 mb-3 sm:mb-4 tracking-wide">
+                <HelpCircle className="w-4 h-4 shrink-0" /> 20m // QUICK FAQS
+              </p>
+              <div className="space-y-2.5 sm:space-y-3.5">
+                {ACCOMMODATION_INFO.faqs.map((faq, i) => (
+                  <div
+                    key={i}
+                    className="bg-white/[0.04] border border-white/10 border-l-4 border-l-[#00e5ff] p-3 sm:p-4"
+                  >
+                    <div className="flex items-start gap-2 mb-1">
+                      <span className="shrink-0 font-pixel text-[8px] px-1.5 py-0.5 bg-[#00e5ff]/20 border border-[#00e5ff]/60 text-[#00e5ff]">
+                        Q{i + 1}
+                      </span>
+                      <p className="font-pixel text-[9px] sm:text-[10px] text-[#00e5ff] leading-relaxed">
+                        {faq.q}
+                      </p>
+                    </div>
+                    <p className="font-vt323 text-lg sm:text-xl lg:text-2xl text-zinc-100 leading-snug pl-1">
+                      {faq.a}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* TIER 6 (23m): CRT HIGHLIGHT REEL & ARCADE CARTRIDGE FILMSTRIP */}
+        <div
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
+          style={getTierStyle(6)}
+        >
+          <div className="w-full max-w-5xl 2xl:max-w-6xl py-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-[clamp(0.4rem,1.2dvh,1rem)]">
               <span className="inline-flex items-center gap-2 px-3 py-1 sm:py-1.5 bg-[#06060b]/92 border-l-4 border-[#ff55a3] font-pixel text-[8px] sm:text-[9px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
                 <Camera className="w-3.5 h-3.5 text-[#ffe600]" /> 22m // RETRO MEMORY HIGHLIGHTS
               </span>
               <CoinCollectible coinId="about-coin-3" amount={5} label="Hidden tower coin 3" />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-[clamp(0.45rem,1.4dvh,1.25rem)] items-center">
               <button
                 type="button"
                 onClick={() => {
@@ -1241,14 +1325,14 @@ export function DonkeyKongWorld() {
                 }}
                 className="lg:col-span-5 group text-left cursor-pointer focus:outline-none"
               >
-                <div className="bg-black border-4 border-[#ff55a3] group-hover:border-[#ffe600] p-2 sm:p-2.5 shadow-[0_0_30px_rgba(255,85,163,0.4)] transition-colors">
-                  <div className="flex items-center justify-between px-1 pb-1.5 sm:pb-2 font-pixel text-[7px] sm:text-[8px]">
+                <div className="bg-black border-4 border-[#ff55a3] group-hover:border-[#ffe600] p-[clamp(0.35rem,1dvh,0.65rem)] shadow-[0_0_30px_rgba(255,85,163,0.4)] transition-colors">
+                  <div className="flex items-center justify-between px-1 pb-1 sm:pb-2 font-pixel text-[7px] sm:text-[8px]">
                     <span className="text-[#00e5ff] animate-pulse">
                       ▶ TAPE #{String(featuredGalleryIdx + 1).padStart(2, "0")}
                     </span>
                     <span className="text-[#ffe600]">CLICK TO EXPAND</span>
                   </div>
-                  <div className="relative w-full aspect-[16/9] sm:aspect-[16/10] bg-black overflow-hidden">
+                  <div className="relative w-full h-[clamp(9.5rem,30dvh,16rem)] lg:h-auto lg:aspect-[16/10] bg-black overflow-hidden">
                     <Image
                       src={featuredImg.src}
                       alt={featuredImg.title}
@@ -1263,7 +1347,8 @@ export function DonkeyKongWorld() {
                 </div>
               </button>
 
-              <div className="lg:col-span-7 grid grid-cols-4 gap-2 sm:gap-3">
+              {/* Desktop (lg+): Full 4x2 grid */}
+              <div className="hidden lg:grid lg:col-span-7 grid-cols-4 gap-3">
                 {GALLERY_IMAGES.map((img, i) => {
                   const isActive = i === featuredGalleryIdx;
                   return (
@@ -1278,7 +1363,7 @@ export function DonkeyKongWorld() {
                       }}
                       className={`group relative aspect-[4/3] bg-black border-2 overflow-hidden cursor-pointer transition-all duration-300 ${
                         isActive
-                          ? "border-[#ffe600] -translate-y-1 sm:-translate-y-1.5 shadow-[0_8px_18px_rgba(255,230,0,0.45)]"
+                          ? "border-[#ffe600] -translate-y-1.5 shadow-[0_8px_18px_rgba(255,230,0,0.45)]"
                           : "border-[#00e5ff]/60 hover:border-[#ffe600] hover:-translate-y-1"
                       }`}
                       style={{
@@ -1289,7 +1374,7 @@ export function DonkeyKongWorld() {
                         src={img.src}
                         alt={img.title}
                         fill
-                        sizes="(max-width: 768px) 25vw, 18vw"
+                        sizes="18vw"
                         loading="lazy"
                         className="object-cover group-hover:scale-110 transition-transform duration-300"
                       />
@@ -1297,16 +1382,79 @@ export function DonkeyKongWorld() {
                   );
                 })}
               </div>
+
+              {/* Compact / Mobile (< lg): 1-row endless bidirectional marquee strip */}
+              <div
+                className="lg:hidden w-full overflow-hidden py-1.5 touch-pan-y"
+                onTouchStart={(e) => {
+                  galleryPausedRef.current = true;
+                  galleryTouchXRef.current = e.touches[0].clientX;
+                }}
+                onTouchMove={(e) => {
+                  if (galleryTouchXRef.current === null) return;
+                  const x = e.touches[0].clientX;
+                  const dx = x - galleryTouchXRef.current;
+                  galleryTouchXRef.current = x;
+                  const el = galleryTrackRef.current;
+                  if (!el) return;
+                  const half = el.scrollWidth / 2;
+                  if (half <= 0) return;
+                  galleryOffsetRef.current += dx;
+                  while (galleryOffsetRef.current > 0) galleryOffsetRef.current -= half;
+                  while (galleryOffsetRef.current <= -half) galleryOffsetRef.current += half;
+                  el.style.transform = `translate3d(${galleryOffsetRef.current}px, 0, 0)`;
+                  syncSlideshowToMarquee();
+                }}
+                onTouchEnd={() => {
+                  galleryTouchXRef.current = null;
+                  galleryPausedRef.current = false;
+                }}
+              >
+                <div ref={galleryTrackRef} className="flex w-max will-change-transform">
+                  {[0, 1].map((copyIdx) => (
+                    <div key={copyIdx} className="flex shrink-0 gap-2.5 pr-2.5">
+                      {GALLERY_IMAGES.map((img, i) => {
+                        const isActive = i === featuredGalleryIdx;
+                        return (
+                          <button
+                            key={`${copyIdx}-${i}`}
+                            type="button"
+                            onClick={() => {
+                              playSfx("blip");
+                              setFeaturedGalleryIdx(i);
+                              setLightboxImg(img);
+                            }}
+                            className={`relative w-24 sm:w-32 aspect-[4/3] shrink-0 bg-black border-2 overflow-hidden cursor-pointer ${
+                              isActive
+                                ? "border-[#ffe600] shadow-[0_0_12px_rgba(255,230,0,0.55)]"
+                                : "border-[#00e5ff]/60"
+                            }`}
+                          >
+                            <Image
+                              src={img.src}
+                              alt={img.title}
+                              fill
+                              sizes="130px"
+                              loading="lazy"
+                              className="object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* TIER 6 (25m): SUMMIT STAGE CLEAR & EXIT LADDER TO MERCH */}
+        {/* TIER 7 (25m): SUMMIT STAGE CLEAR & EXIT LADDER TO MERCH */}
         <div
-          className="absolute inset-0 z-20 flex items-center justify-center pt-16 px-4 sm:px-8 will-change-transform"
-          style={getTierStyle(6)}
+          className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
+          style={getTierStyle(7)}
         >
-          <div className="flex flex-col items-center text-center">
+          <div className="flex flex-col items-center text-center p-3">
             <div className="px-4 py-1.5 bg-[#06060b]/92 border-2 border-[#00e5ff] font-pixel text-[10px] text-[#00e5ff] mb-4">
               ▲ 25m SUMMIT // {scrollPct >= 0.96 ? "STAGE CLEAR! PAULINE RESCUED ♥" : "ALMOST THERE!"}
             </div>
@@ -1319,7 +1467,7 @@ export function DonkeyKongWorld() {
                 <p className="font-pixel text-sm sm:text-base text-[#ffe600] mb-1.5">
                   NEXT PAGE (MERCH) →
                 </p>
-                <p className="font-vt323 text-xl text-white">
+                <p className="font-vt323 text-lg sm:text-xl lg:text-3xl text-white">
                   {exitingOffScreen
                     ? "HEADING TO MERCH..."
                     : "CLICK OR PRESS SPACE TO ENTER MERCH"}
@@ -1333,11 +1481,11 @@ export function DonkeyKongWorld() {
       {/* Gallery Lightbox (Fits cleanly below top navbar on all screens) */}
       {lightboxImg && (
         <div
-          className="fixed inset-0 z-[95] bg-black/90 flex items-center justify-center pt-18 sm:pt-20 pb-4 px-4 overscroll-contain"
+          className="fixed inset-0 z-[95] bg-black/90 flex items-start sm:items-center justify-center pt-18 sm:pt-20 pb-4 px-4 overflow-y-auto overscroll-contain"
           onClick={() => setLightboxImg(null)}
         >
           <div
-            className="relative max-w-3xl w-full max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] flex flex-col bg-[#09090d] border-4 border-[#ff55a3] p-3 overflow-hidden"
+            className="my-auto relative max-w-3xl w-full max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6rem)] flex flex-col bg-[#09090d] border-4 border-[#ff55a3] p-3 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
@@ -1353,7 +1501,7 @@ export function DonkeyKongWorld() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="relative w-full h-[52vh] sm:h-[60vh] min-h-[200px] bg-black shrink-0">
+            <div className="relative w-full h-[clamp(160px,52dvh,540px)] bg-black shrink-0">
               <Image
                 src={lightboxImg.src}
                 alt={lightboxImg.title}

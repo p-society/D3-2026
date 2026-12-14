@@ -38,7 +38,7 @@ export default function RootLayout({
           <PlayerProvider>
             <ArcadeAtmosphere />
             <GlobalHUD />
-            <main className="flex-1 w-full relative z-10">{children}</main>
+            <main className="flex-1 w-full relative">{children}</main>
             <WelcomeAvatarModal />
             <PlayerProfileModal />
             <AchievementToast />
