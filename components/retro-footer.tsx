@@ -40,8 +40,8 @@ export function RetroFooter() {
 
   const highScores = [
     { rank: "1ST", tag: "IIIT_CYBER", score: "999,990", event: "Craft N Code '25" },
-    { rank: "2ND", tag: "NEON_VIPER", score: "845,200", event: "Code Kombat '25" },
-    { rank: "3RD", tag: "GLITCH_BOY", score: "720,150", event: "TechXpo '25" },
+    { rank: "2ND", tag: "MTI", score: "690,420", event: "Code Kombat '25" },
+    { rank: "3RD", tag: "MPAlgo", score: "516,480", event: "TechXpo '25" },
   ];
 
   return (
@@ -90,7 +90,7 @@ export function RetroFooter() {
             </div>
           </div>
           <p className="font-vt323 text-lg text-zinc-400 leading-relaxed">
-            Organized by the Technical Society &amp; Automation and Robotics Society of IIIT Bhubaneswar.
+            Organized by the Technical Society &amp; The Automation and Robotics Society of IIIT Bhubaneswar.
           </p>
         </div>
 

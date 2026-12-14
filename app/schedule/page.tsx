@@ -100,8 +100,8 @@ export default function SchedulePage() {
                       : "bg-[#09061c] border-white/15 hover:border-[#00f0ff]"
                   }`}
                 >
-                  <div className="flex items-start gap-4">
-                    <div className="shrink-0 w-24 p-2 bg-black border border-[#ffe600]/50 text-center">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-4">
+                    <div className="shrink-0 w-fit sm:w-24 px-3 py-1.5 sm:p-2 bg-black border border-[#ffe600]/50 text-center">
                       <p className="font-vt323 text-xl text-[#ffe600] leading-tight">
                         {slotTime}
                       </p>

@@ -63,7 +63,6 @@ interface Bullet {
 
 function PixelAlien({
   kind,
-  size = 30,
 }: {
   kind: AlienKind;
   size?: number;
@@ -72,8 +71,7 @@ function PixelAlien({
     return (
       <svg
         viewBox="0 0 8 8"
-        width={size}
-        height={Math.round(size * 0.85)}
+        className="w-[min(82%,26px)] max-h-[85%] h-auto"
         shapeRendering="crispEdges"
       >
         <path
@@ -88,8 +86,7 @@ function PixelAlien({
     return (
       <svg
         viewBox="0 0 11 8"
-        width={size}
-        height={Math.round(size * 0.78)}
+        className="w-[min(85%,30px)] max-h-[85%] h-auto"
         shapeRendering="crispEdges"
       >
         <path
@@ -102,8 +99,7 @@ function PixelAlien({
   return (
     <svg
       viewBox="0 0 12 8"
-      width={size}
-      height={Math.round(size * 0.75)}
+      className="w-[min(85%,30px)] max-h-[85%] h-auto"
       shapeRendering="crispEdges"
     >
       <path
@@ -119,8 +115,7 @@ function PixelSpaceship() {
   return (
     <svg
       viewBox="0 0 15 10"
-      width={54}
-      height={36}
+      className="w-[clamp(38px,10vw,54px)] h-auto"
       shapeRendering="crispEdges"
       aria-label="1978 Laser Cannon"
     >
@@ -417,10 +412,10 @@ export function SpaceInvadersWorld() {
       </svg>
 
       {/* SINGLE-SCREEN 1978 SPACE INVADERS ARENA */}
-      <section className="relative w-full h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] flex flex-col justify-between px-3 sm:px-6 pt-3 pb-3 z-10">
+      <section className="relative w-full h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex flex-col justify-between px-2.5 sm:px-6 pt-2 sm:pt-3 pb-2 sm:pb-3 z-10">
         {/* Top 1978 Space Invaders Arcade Scoreboard */}
-        <div className="max-w-7xl mx-auto w-full bg-black border-2 border-[#00ff00] px-4 py-2 flex flex-wrap items-center justify-between gap-3 mb-2.5 shrink-0">
-          <div className="flex items-center gap-5 font-pixel text-[9px] sm:text-[10px]">
+        <div className="max-w-7xl mx-auto w-full bg-black border-2 border-[#00ff00] px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 mb-2 shrink-0">
+          <div className="flex items-center gap-3 sm:gap-5 font-pixel text-[8px] sm:text-[10px]">
             <div>
               <p className="text-white">SCORE&lt;1&gt;</p>
               <p className="text-[#00ff00]">
@@ -488,20 +483,37 @@ export function SpaceInvadersWorld() {
           onPointerCancel={() => {
             isDraggingRef.current = false;
           }}
+          onTouchStart={(e) => {
+            if (e.touches.length > 0) {
+              isDraggingRef.current = true;
+              setShipToClientX(e.touches[0].clientX);
+              fireShot();
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length > 0) {
+              isDraggingRef.current = true;
+              setShipToClientX(e.touches[0].clientX);
+            }
+          }}
+          onTouchEnd={() => {
+            isDraggingRef.current = false;
+          }}
           className="relative max-w-7xl mx-auto w-full flex-1 min-h-0 overflow-hidden border-2 border-[#00ff00]/60 border-b-4 border-b-[#00ff00] bg-black cursor-grab active:cursor-grabbing select-none touch-none"
         >
           {/* UNDERNEATH: Sponsor Showcase (Hidden under opaque black invader cells until cleared!) */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-2.5 sm:p-6 text-center bg-[#020308] overflow-y-auto">
-            <p className="font-pixel text-[clamp(0.5rem,1.4vw,0.75rem)] text-[#00ff00] tracking-widest mb-1 sm:mb-2">
+          <div className="absolute inset-0 flex flex-col items-center p-[clamp(0.4rem,1.5dvh,1.5rem)] text-center bg-[#020308] overflow-y-auto overflow-x-hidden">
+            <div className="my-auto w-full flex flex-col items-center">
+            <p className="font-pixel text-[clamp(7px,min(2.2vw,1.6dvh),12px)] text-[#00ff00] tracking-widest mb-[clamp(2px,0.8dvh,8px)]">
               D³ FEST &apos;26 // SPONSORS &amp; ALLIES SHOWCASE
             </p>
-            <h1 className="font-pixel text-[clamp(1rem,3.4vw,2.75rem)] leading-tight text-white mb-3 sm:mb-6">
+            <h1 className="font-pixel text-[clamp(0.9rem,min(4.2vw,4dvh),2.75rem)] leading-tight text-white mb-[clamp(6px,2dvh,24px)]">
               OUR <span className="text-[#ffff00]">2026</span> SPONSORS
             </h1>
 
-            <div className="w-full max-w-5xl grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-5 items-stretch justify-items-center">
-              <div className="flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-3 border-2 border-[#00ff00]/50 bg-black w-full">
-                <div className="relative w-full max-w-[150px] h-[clamp(2.75rem,8vh,5.5rem)]">
+            <div className="w-full max-w-5xl grid grid-cols-2 sm:grid-cols-4 gap-[clamp(0.35rem,1.4dvh,1.25rem)] items-stretch justify-items-center">
+              <div className="flex flex-col items-center justify-center gap-[clamp(2px,0.8dvh,8px)] p-[clamp(0.3rem,1.2dvh,0.85rem)] border-2 border-[#00ff00]/50 bg-black w-full">
+                <div className="relative w-full max-w-[150px] h-[clamp(1.75rem,min(10vw,9dvh),5.5rem)]">
                   <Image
                     src="/assets/eventopia.png"
                     alt="Eventopia — Outreach Partner"
@@ -509,13 +521,13 @@ export function SpaceInvadersWorld() {
                     className="object-contain"
                   />
                 </div>
-                <span className="font-pixel text-[7px] sm:text-[8px] text-[#00ff00]">
+                <span className="font-pixel text-[clamp(6.5px,min(2vw,1.3dvh),10px)] text-[#00ff00] leading-tight">
                   OUTREACH PARTNER
                 </span>
               </div>
 
-              <div className="flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-3 border-2 border-[#00ffff]/50 bg-black w-full">
-                <div className="relative w-full max-w-[130px] h-[clamp(2.75rem,8vh,5.5rem)]">
+              <div className="flex flex-col items-center justify-center gap-[clamp(2px,0.8dvh,8px)] p-[clamp(0.3rem,1.2dvh,0.85rem)] border-2 border-[#00ffff]/50 bg-black w-full">
+                <div className="relative w-full max-w-[130px] h-[clamp(1.75rem,min(10vw,9dvh),5.5rem)]">
                   <Image
                     src="/assets/techsoc.jpg"
                     alt="TechSoc IIIT-BH"
@@ -523,13 +535,13 @@ export function SpaceInvadersWorld() {
                     className="object-contain"
                   />
                 </div>
-                <span className="font-pixel text-[7px] sm:text-[8px] text-[#00ffff]">
+                <span className="font-pixel text-[clamp(6.5px,min(2vw,1.3dvh),10px)] text-[#00ffff] leading-tight">
                   TECHSOC IIIT-BH
                 </span>
               </div>
 
-              <div className="flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-3 border-2 border-[#ff00ff]/50 bg-black w-full">
-                <div className="relative w-full max-w-[130px] h-[clamp(2.75rem,8vh,5.5rem)]">
+              <div className="flex flex-col items-center justify-center gap-[clamp(2px,0.8dvh,8px)] p-[clamp(0.3rem,1.2dvh,0.85rem)] border-2 border-[#ff00ff]/50 bg-black w-full">
+                <div className="relative w-full max-w-[130px] h-[clamp(1.75rem,min(10vw,9dvh),5.5rem)]">
                   <Image
                     src="/assets/tars.jpg"
                     alt="TARS IIIT-BH"
@@ -537,20 +549,21 @@ export function SpaceInvadersWorld() {
                     className="object-contain"
                   />
                 </div>
-                <span className="font-pixel text-[7px] sm:text-[8px] text-[#ff00ff]">
+                <span className="font-pixel text-[clamp(6.5px,min(2vw,1.3dvh),10px)] text-[#ff00ff] leading-tight">
                   TARS IIIT-BH
                 </span>
               </div>
 
-              <div className="flex flex-col items-center justify-center p-2.5 sm:p-4 border-2 border-[#ffff00]/60 bg-black w-full">
-                <Sparkles className="w-5 h-5 sm:w-7 sm:h-7 text-[#ffff00] mb-1 sm:mb-2" />
-                <span className="font-pixel text-[7px] sm:text-[9px] text-white leading-snug">
+              <div className="flex flex-col items-center justify-center p-[clamp(0.3rem,1.2dvh,1rem)] border-2 border-[#ffff00]/60 bg-black w-full">
+                <Sparkles className="w-[clamp(14px,3dvh,28px)] h-[clamp(14px,3dvh,28px)] text-[#ffff00] mb-[clamp(2px,0.8dvh,8px)]" />
+                <span className="font-pixel text-[clamp(6.5px,min(2vw,1.3dvh),10px)] text-white leading-snug">
                   TITLE &amp; TRACK SPONSORS
                 </span>
-                <span className="font-vt323 text-sm sm:text-lg text-[#00ff00] leading-tight mt-0.5">
+                <span className="font-vt323 text-[clamp(0.85rem,min(3.5vw,2.5dvh),1.25rem)] text-[#00ff00] leading-tight mt-0.5">
                   LINEUP REVEALING SOON
                 </span>
               </div>
+            </div>
             </div>
           </div>
 
@@ -629,11 +642,11 @@ export function SpaceInvadersWorld() {
           ))}
 
           {/* 4 Classic 1978 RED Pixel Shield Bunkers */}
-          <div className="absolute inset-x-10 sm:inset-x-24 bottom-12 flex justify-between pointer-events-none z-25">
+          <div className="absolute inset-x-[clamp(1rem,6vw,6rem)] bottom-[clamp(2.2rem,5.5dvh,3rem)] flex justify-between pointer-events-none z-25">
             {[0, 1, 2, 3].map((b) => (
               <div
                 key={b}
-                className="w-14 sm:w-20 h-7 bg-[#ff0000]"
+                className="w-[clamp(32px,10vw,80px)] h-[clamp(14px,3dvh,28px)] bg-[#ff0000]"
                 style={{
                   clipPath:
                     "polygon(15% 0, 85% 0, 100% 25%, 100% 100%, 72% 100%, 62% 62%, 38% 62%, 28% 100%, 0 100%, 0 25%)",
@@ -698,7 +711,7 @@ export function SpaceInvadersWorld() {
                 key={email}
                 href={`mailto:${email}?subject=Sponsorship%20Inquiry%20-%20D3%20Fest%202026`}
                 onClick={() => playSfx("coin")}
-                className="flex items-center gap-2.5 p-3 bg-black border-2 border-[#00ffff]/50 hover:border-[#ffff00] hover:text-[#ffff00] transition-colors"
+                className="flex items-center gap-2.5 p-3 bg-black border-2 border-[#00ffff]/50 hover:border-[#ffff00] hover:text-[#ffff00] transition-colors break-all"
               >
                 <Mail className="w-4 h-4 text-[#00ff00] shrink-0" />
                 <span>{email}</span>
@@ -732,7 +745,7 @@ export function SpaceInvadersWorld() {
           <Link
             href="/partners"
             onClick={() => playSfx("powerup")}
-            className="flex items-center gap-4 px-7 py-4 bg-black hover:bg-[#00ff00]/10 border-4 border-[#00ffff] hover:border-[#ffff00] transition-all"
+            className="flex items-center gap-3 sm:gap-4 px-4 sm:px-7 py-3 sm:py-4 bg-black hover:bg-[#00ff00]/10 border-4 border-[#00ffff] hover:border-[#ffff00] transition-all max-w-full"
           >
             <PixelSpaceship />
             <div>

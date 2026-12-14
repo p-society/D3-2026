@@ -97,7 +97,7 @@ export function GlobalHUD() {
             className="flex items-center gap-2 shrink-0"
             aria-label="D3 Fest 2026 Home"
           >
-            <div className="relative w-20 sm:w-24 xl:w-28 h-8 sm:h-9">
+            <div className="relative w-16 min-[380px]:w-20 sm:w-24 xl:w-28 h-8 sm:h-9">
               <Image
                 src="/assets/logo.png"
                 alt="D³ FEST '26"
@@ -147,7 +147,7 @@ export function GlobalHUD() {
         </nav>
 
         {/* Right: HUD Stats (Lives, Coins, Profile, Audio, World Select) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 min-[380px]:gap-1.5 sm:gap-2 shrink-0">
           {/* Decorative Lives (3 Hearts) */}
           <div
             className="hidden md:flex items-center gap-0.5 px-2 py-1 bg-black/50 border border-white/15"
@@ -178,7 +178,7 @@ export function GlobalHUD() {
               playSfx("blip");
               setProfileOpen(true);
             }}
-            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-black/70 border border-[#ffe600]/70 hover:border-[#ffe600] text-[#ffe600] font-pixel text-[10px] cursor-pointer"
+            className="flex items-center gap-1 min-[380px]:gap-1.5 px-1.5 min-[380px]:px-2 sm:px-2.5 py-1 bg-black/70 border border-[#ffe600]/70 hover:border-[#ffe600] text-[#ffe600] font-pixel text-[9px] min-[380px]:text-[10px] cursor-pointer"
             title="View Coins & Shop"
           >
             <svg
@@ -246,7 +246,7 @@ export function GlobalHUD() {
               playSfx("blip");
               setWorldMenuOpen((o) => !o);
             }}
-            className={`group relative flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 font-pixel text-[8px] sm:text-[9px] font-bold tracking-wider transition-all cursor-pointer ${
+            className={`group relative flex items-center gap-1 sm:gap-1.5 px-2 min-[380px]:px-2.5 sm:px-3 py-1.5 border-2 font-pixel text-[8px] sm:text-[9px] font-bold tracking-wider transition-all cursor-pointer ${
               worldMenuOpen
                 ? "bg-gradient-to-r from-[#ffe600] to-[#ffae00] border-white text-black shadow-[0_0_16px_rgba(255,230,0,0.6)]"
                 : "bg-[#0d0824] border-[#00f0ff] text-[#00f0ff] hover:bg-[#00f0ff]/15 hover:border-white hover:text-white shadow-[0_0_12px_rgba(0,240,255,0.28),2px_2px_0_#000]"
@@ -269,7 +269,7 @@ export function GlobalHUD() {
       {/* World Select & Quick Warp Dropdown */}
       {worldMenuOpen && (
         <div
-          className="border-t-2 border-b-4 border-[#00f0ff] bg-[#040212]/98 backdrop-blur-md p-3.5 sm:p-5 shadow-[0_24px_60px_rgba(0,0,0,0.9)] max-h-[82vh] overflow-y-auto"
+          className="border-t-2 border-b-4 border-[#00f0ff] bg-[#040212]/98 backdrop-blur-md p-3.5 sm:p-5 pb-5 shadow-[0_24px_60px_rgba(0,0,0,0.9)] max-h-[82dvh] overflow-y-auto"
           style={{
             backgroundImage:
               "repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 3px)",
@@ -304,7 +304,7 @@ export function GlobalHUD() {
               </a>
             </div>
 
-            <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5 pb-1">
               {WORLDS.filter((w) => w.id !== "contact").map((w) => {
                 const active =
                   w.id === currentWorld.id &&
@@ -328,7 +328,7 @@ export function GlobalHUD() {
                       playSfx("blip");
                       setWorldMenuOpen(false);
                     }}
-                    className="group relative overflow-hidden px-3 sm:px-4 py-2 sm:py-2.5 rounded-full border-[3px] flex items-center justify-center gap-1.5 transition-all hover:-translate-y-0.5 active:translate-y-0.5"
+                    className="group relative overflow-hidden px-3 sm:px-4 py-2.5 rounded-full border-[3px] flex items-center justify-center gap-1.5 transition-all hover:-translate-y-0.5 active:translate-y-0.5"
                     style={{
                       background: active
                         ? c
@@ -340,7 +340,7 @@ export function GlobalHUD() {
                     }}
                   >
                     <span
-                      className="font-pixel text-[9px] sm:text-[11px] font-bold tracking-wide truncate"
+                      className="font-pixel text-[9px] sm:text-[10px] lg:text-[11px] font-bold tracking-wide text-center leading-none"
                       style={{ color: active ? "#000000" : c }}
                     >
                       {w.shortName}
@@ -350,7 +350,7 @@ export function GlobalHUD() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 pb-1">
               {BONUS_PORTALS.map((portal) => {
                 const active = pathname.startsWith(portal.href);
                 const isSchedule = portal.id === "schedule";

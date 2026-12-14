@@ -34,7 +34,7 @@ export function PlayerProfileModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6 bg-black/85 backdrop-blur-md overscroll-contain"
+      className="fixed inset-0 z-[110] flex items-start justify-center pt-18 sm:pt-20 pb-4 px-3 sm:px-6 overflow-y-auto bg-black/85 backdrop-blur-md overscroll-contain"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
       onClick={() => {
@@ -49,7 +49,7 @@ export function PlayerProfileModal() {
         onClick={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}
-        className="relative w-full max-w-4xl max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain bg-[#070616] border-4 border-[#00f0ff] p-4 sm:p-6 shadow-[0_0_40px_rgba(0,240,255,0.35)]"
+        className="my-auto relative w-full max-w-4xl max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain bg-[#070616] border-4 border-[#00f0ff] p-4 sm:p-6 shadow-[0_0_40px_rgba(0,240,255,0.35)]"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/15 pb-3 mb-5">
