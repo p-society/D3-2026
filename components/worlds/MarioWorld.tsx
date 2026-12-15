@@ -1658,7 +1658,7 @@ export function MarioWorld() {
 
       {/* Bottom Controls */}
       <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 sm:left-4 sm:right-4 z-40 flex items-center justify-between gap-2 pb-1 pointer-events-none">
-        <div className="flex items-center gap-1.5 pointer-events-auto">
+        <div className="hidden sm:flex items-center gap-1.5 pointer-events-auto">
           <button
             type="button"
             onClick={() => driveScrollBy(-360)}
@@ -1676,16 +1676,21 @@ export function MarioWorld() {
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
+        <div className="w-full flex sm:hidden justify-center pointer-events-none">
+          <span className="px-3 py-1 rounded-full bg-black/45 backdrop-blur-sm border border-white/15 text-[11px] font-mono text-white/80 tracking-wide">
+            ↕ Scroll to explore
+          </span>
+        </div>
 
         <button
           type="button"
           onClick={triggerManualJump}
           title="Jump (Space)"
-          className="pointer-events-auto p-2.5 sm:px-5 sm:py-2.5 bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[10px] font-bold border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-0.5 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+          className="hidden sm:flex pointer-events-auto p-2.5 sm:px-5 sm:py-2.5 bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[10px] font-bold border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-0.5 cursor-pointer items-center gap-1.5 whitespace-nowrap"
           aria-label="Jump (Space)"
         >
           <ArrowUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-          <span className="hidden sm:inline">JUMP</span>
+          <span>JUMP</span>
         </button>
       </div>
     </div>

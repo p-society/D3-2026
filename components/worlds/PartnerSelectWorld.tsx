@@ -668,13 +668,14 @@ export function PartnerSelectWorld() {
                                 const rawX = btnRect.left + btnRect.width / 2;
                                 const rawY = btnRect.top + btnRect.height / 2;
                                 const xPx = Math.min(
-                                  window.innerWidth - 185,
-                                  Math.max(185, rawX)
+                                  Math.max(175, window.innerWidth - 175),
+                                  Math.max(175, rawX)
                                 );
-                                const maxY = Math.max(240, window.innerHeight - 210);
+                                const minY = Math.min(200, window.innerHeight * 0.42);
+                                const maxY = Math.max(minY, window.innerHeight - 190);
                                 const yPx = Math.min(
                                   maxY,
-                                  Math.max(240, rawY)
+                                  Math.max(minY, rawY)
                                 );
                                 selectPartner(idx);
                                 setOpenedBubble((prev) =>
@@ -752,7 +753,7 @@ export function PartnerSelectWorld() {
                     : "Co-Org";
                 return (
                   <div
-                    className="fixed inset-0 z-[110] flex items-start sm:items-center justify-center pt-18 sm:pt-4 p-4 bg-slate-950/45 backdrop-blur-[1px] overflow-y-auto sm:overflow-visible sm:bg-transparent sm:backdrop-blur-none sm:pointer-events-none"
+                    className="fixed inset-0 z-[110] flex items-center justify-center pt-14 sm:pt-4 p-2.5 sm:p-4 bg-slate-950/45 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none sm:pointer-events-none"
                     onClick={() => setOpenedBubble(null)}
                   >
                     <motion.div
@@ -767,7 +768,7 @@ export function PartnerSelectWorld() {
                           "--by": `${openedBubble.yPx}px`,
                         } as React.CSSProperties
                       }
-                      className="my-auto sm:my-0 pointer-events-auto relative sm:fixed sm:left-[var(--bx)] sm:top-[var(--by)] sm:-translate-x-1/2 sm:-translate-y-1/2 z-[110] w-[min(92vw,330px)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-none bg-white border-4 border-slate-900 p-3.5 sm:p-4 shadow-[0_18px_40px_rgba(15,23,42,0.45),6px_6px_0_#facc15]"
+                      className="pointer-events-auto relative sm:fixed sm:left-[var(--bx)] sm:top-[var(--by)] sm:-translate-x-1/2 sm:-translate-y-1/2 z-[110] w-[min(94vw,330px)] rounded-none bg-white border-[3px] sm:border-4 border-slate-900 p-2.5 sm:p-3.5 shadow-[0_18px_40px_rgba(15,23,42,0.45),6px_6px_0_#facc15]"
                     >
                     <button
                       type="button"
@@ -778,8 +779,8 @@ export function PartnerSelectWorld() {
                       ✕
                     </button>
 
-                    <div className="flex items-center gap-3 mb-2.5">
-                      <div className="relative w-12 h-12 bg-white border-2 border-slate-900 shrink-0 overflow-hidden shadow-[2px_2px_0_#0f172a] flex items-center justify-center">
+                    <div className="flex items-center gap-2.5 sm:gap-3 mb-1.5 sm:mb-2">
+                      <div className="relative w-10 h-10 sm:w-12 sm:h-12 bg-white border-2 border-slate-900 shrink-0 overflow-hidden shadow-[2px_2px_0_#0f172a] flex items-center justify-center">
                         {p.logo && (
                           <Image
                             src={p.logo}
@@ -801,16 +802,16 @@ export function PartnerSelectWorld() {
                             {tagText}
                           </span>
                         )}
-                        <h3 className="font-pixel text-[10px] sm:text-xs text-slate-900 leading-snug">
+                        <h3 className="font-pixel text-[clamp(8px,2.2vw,12px)] text-slate-900 leading-snug">
                           {p.name}
                         </h3>
-                        <p className="font-pixel text-[7px] text-sky-700 mt-0.5 truncate">
+                        <p className="font-pixel text-[clamp(6px,1.6vw,7px)] text-sky-700 mt-0.5 truncate">
                           {p.tagline}
                         </p>
                       </div>
                     </div>
 
-                    <p className="font-vt323 text-lg text-slate-800 leading-snug mb-2.5">
+                    <p className="font-vt323 text-[clamp(14px,min(4vw,2.6dvh),18px)] text-slate-800 leading-[1.15] mb-1.5 sm:mb-2">
                       {p.id === "techsoc-iiitbh"
                         ? "Official Technical Society of IIIT Bhubaneswar, hosting Craft N Code '26, Code Kombat & CTF Arena."
                         : p.id === "ars-iiitbh"
@@ -819,11 +820,11 @@ export function PartnerSelectWorld() {
                     </p>
 
                     {!isMainSociety && p.highlights.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mb-2.5">
+                      <div className="flex flex-wrap gap-1 mb-1.5 sm:mb-2">
                         {p.highlights.map((h) => (
                           <span
                             key={h}
-                            className="px-2 py-0.5 bg-yellow-100 border border-slate-900 font-pixel text-[6px] text-slate-900"
+                            className="px-1.5 py-0.5 bg-yellow-100 border border-slate-900 font-pixel text-[clamp(5.5px,1.5vw,6px)] text-slate-900"
                           >
                             ★ {h}
                           </span>
@@ -832,7 +833,7 @@ export function PartnerSelectWorld() {
                     )}
 
                     {p.links.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
+                      <div className="flex flex-wrap gap-1 sm:gap-1.5 pt-1.5 sm:pt-2 border-t border-slate-200">
                         {p.links.map((lnk) => (
                           <a
                             key={lnk.label}
@@ -840,7 +841,7 @@ export function PartnerSelectWorld() {
                             target={lnk.url.startsWith("http") ? "_blank" : undefined}
                             rel="noreferrer"
                             onClick={() => playSfx("coin")}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-400 hover:bg-sky-300 border-2 border-slate-900 font-pixel text-[7px] text-slate-900 font-bold shadow-[2px_2px_0_#0f172a]"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 bg-sky-400 hover:bg-sky-300 border-2 border-slate-900 font-pixel text-[clamp(6px,1.6vw,7px)] text-slate-900 font-bold shadow-[2px_2px_0_#0f172a]"
                           >
                             <span>{lnk.label}</span>
                             <ExternalLink className="w-2.5 h-2.5" />

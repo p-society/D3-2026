@@ -696,10 +696,6 @@ export const ACCOMMODATION_INFO = {
       a: "Check-in opens from the morning of the day before the events begin. Volunteer desks at the main gate will assist your team.",
     },
     {
-      q: "IS ACCOMMODATION FREE FOR HACKATHON PARTICIPANTS?",
-      a: "Yes, shortlisted hackathon teams participating in Craft N Code '26 get complimentary on-campus accommodation and food.",
-    },
-    {
       q: "WHAT SHOULD I CARRY WITH ME?",
       a: "Valid College Photo ID Card, Government ID (Aadhaar/Passport), laptops, chargers, extension boards, and essential toiletries.",
     },

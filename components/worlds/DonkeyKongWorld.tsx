@@ -634,14 +634,6 @@ export function DonkeyKongWorld() {
   }, []);
 
   useEffect(() => {
-    if (state.reducedMotion) return;
-    const t = window.setInterval(() => {
-      setFeaturedGalleryIdx((i) => (i + 1) % GALLERY_IMAGES.length);
-    }, 3500);
-    return () => window.clearInterval(t);
-  }, [state.reducedMotion]);
-
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
@@ -948,27 +940,29 @@ export function DonkeyKongWorld() {
     return () => window.clearInterval(id);
   }, [state.reducedMotion, lightboxImg]);
 
-  // Single-row endless marquee for Tier 6 on compact/mobile screens (synced 1:1 with slideshow order)
+  // Single-row endless marquee for Tier 6 on compact/mobile screens (synced 1:1 with central photo)
+  const galleryViewportRef = useRef<HTMLDivElement | null>(null);
   const galleryTrackRef = useRef<HTMLDivElement | null>(null);
   const galleryOffsetRef = useRef(0);
   const galleryTouchXRef = useRef<number | null>(null);
+  const galleryDragDistRef = useRef(0);
   const galleryPausedRef = useRef(false);
   const lastSyncedGalleryIdxRef = useRef(0);
 
   const syncSlideshowToMarquee = useCallback(() => {
     const el = galleryTrackRef.current;
-    if (!el || el.scrollWidth === 0) return;
+    const vp = galleryViewportRef.current;
+    if (!el || !vp || el.scrollWidth === 0 || vp.clientWidth === 0) return;
     const half = el.scrollWidth / 2;
     const cardStep = half / GALLERY_IMAGES.length;
     if (cardStep <= 0) return;
-    const rawIdx = Math.floor((-galleryOffsetRef.current + cardStep * 0.35) / cardStep);
+    const centerX = -galleryOffsetRef.current + vp.clientWidth / 2;
+    const rawIdx = Math.floor(centerX / cardStep);
     const idx =
       ((rawIdx % GALLERY_IMAGES.length) + GALLERY_IMAGES.length) %
       GALLERY_IMAGES.length;
-    if (idx !== lastSyncedGalleryIdxRef.current) {
-      lastSyncedGalleryIdxRef.current = idx;
-      setFeaturedGalleryIdx(idx);
-    }
+    lastSyncedGalleryIdxRef.current = idx;
+    setFeaturedGalleryIdx((prev) => (prev === idx ? prev : idx));
   }, []);
 
   useEffect(() => {
@@ -982,7 +976,7 @@ export function DonkeyKongWorld() {
       if (el && !galleryPausedRef.current) {
         const half = el.scrollWidth / 2;
         if (half > 0) {
-          galleryOffsetRef.current -= 38 * dt;
+          galleryOffsetRef.current -= 22 * dt;
           while (galleryOffsetRef.current <= -half) galleryOffsetRef.current += half;
           while (galleryOffsetRef.current > 0) galleryOffsetRef.current -= half;
           el.style.transform = `translate3d(${galleryOffsetRef.current}px, 0, 0)`;
@@ -1183,45 +1177,53 @@ export function DonkeyKongWorld() {
           </div>
         </div>
 
-        {/* TIER 3 (12m): ORGANIZING SOCIETIES & CAMPUS ACCOMMODATION */}
+        {/* TIER 3 (12m): ORGANIZING SOCIETIES */}
         <div
           className="absolute inset-0 z-20 flex items-center justify-center pt-14 sm:pt-16 pb-2 px-3 sm:px-8 overflow-hidden will-change-transform"
           style={getTierStyle(3)}
         >
-          <div className="w-full max-w-5xl 2xl:max-w-6xl py-1">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-5 lg:gap-6">
-              <div className="bg-[#06060b]/92 backdrop-blur-[2px] border-t-4 border-[#00e5ff] p-2.5 sm:p-4 lg:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-                <p className="font-pixel text-[9px] sm:text-[10px] text-[#00e5ff] flex items-center gap-2 mb-1.5 sm:mb-3">
-                  <Cpu className="w-4 h-4" /> 15m // ORGANIZING SOCIETIES
-                </p>
-                <div className="space-y-1.5 sm:space-y-3 font-vt323 text-lg sm:text-xl lg:text-2xl text-white leading-tight sm:leading-snug">
-                  <div className="flex items-start gap-2 border-l-2 border-[#00e5ff] pl-2.5 sm:pl-3">
-                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#00e5ff] shrink-0 mt-0.5 sm:mt-1" />
-                    <span>
-                      <strong className="text-[#00e5ff]">Technical Society (TechSoc)</strong> — Software hackathons,
-                      competitive programming &amp; web3 tracks.
-                    </span>
+          <div className="w-full max-w-4xl lg:max-w-5xl py-1">
+            <div className="bg-[#06060b]/92 backdrop-blur-[2px] border border-white/10 border-t-4 border-t-[#00e5ff] p-4 sm:p-7 lg:p-9 shadow-[0_12px_36px_rgba(0,0,0,0.92)]">
+              <p className="font-pixel text-[10px] sm:text-xs lg:text-sm text-[#00e5ff] flex items-center gap-2 mb-3 sm:mb-5 tracking-wider">
+                <Cpu className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> 15m // ORGANIZING SOCIETIES
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 lg:gap-7">
+                <div className="flex items-center gap-3 sm:gap-4 lg:gap-5 bg-white/[0.03] border border-[#00e5ff]/30 border-l-4 border-l-[#00e5ff] p-3 sm:p-4 lg:p-5">
+                  <div className="relative w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 bg-black border-2 border-[#00e5ff] overflow-hidden shadow-[0_0_16px_rgba(0,229,255,0.25)]">
+                    <Image
+                      src="/assets/techsoc.jpg"
+                      alt="Technical Society (TechSoc) Logo"
+                      fill
+                      className="object-cover"
+                    />
                   </div>
-                  <div className="flex items-start gap-2 border-l-2 border-[#ff55a3] pl-2.5 sm:pl-3">
-                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#ff55a3] shrink-0 mt-0.5 sm:mt-1" />
-                    <span>
-                      <strong className="text-[#ff55a3]">The Automation &amp; Robotics Society (TARS)</strong> — Combat bots,
-                      autonomous drones &amp; IoT showcases.
-                    </span>
+                  <div className="min-w-0">
+                    <h3 className="font-pixel text-[10px] sm:text-xs lg:text-sm text-[#00e5ff] leading-snug mb-1 sm:mb-1.5">
+                      Technical Society (TechSoc)
+                    </h3>
+                    <p className="font-vt323 text-lg sm:text-2xl lg:text-[26px] text-white leading-[1.15]">
+                      Software hackathons, competitive programming &amp; web3 tracks.
+                    </p>
                   </div>
                 </div>
-              </div>
 
-              <div className="bg-[#06060b]/95 backdrop-blur-[2px] border border-white/10 border-t-4 border-t-[#ffe600] p-2.5 sm:p-4 lg:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-                <p className="font-pixel text-[9px] sm:text-[10px] text-[#ffe600] flex items-center gap-2 mb-1.5 sm:mb-3 tracking-wide">
-                  <Bed className="w-4 h-4 shrink-0" /> 16m // CAMPUS ACCOMMODATION
-                </p>
-                <div className="space-y-1 sm:space-y-2.5 font-vt323 text-base sm:text-xl lg:text-2xl text-zinc-100 leading-tight sm:leading-snug">
-                  {ACCOMMODATION_INFO.facilities.map((f, i) => (
-                    <div key={i} className="border-b border-[#00e5ff]/25 pb-1 sm:pb-2 last:border-b-0 last:pb-0">
-                      <strong className="text-[#ffe600] tracking-wide">{f.title}:</strong> {f.desc}
-                    </div>
-                  ))}
+                <div className="flex items-center gap-3 sm:gap-4 lg:gap-5 bg-white/[0.03] border border-[#ff55a3]/30 border-l-4 border-l-[#ff55a3] p-3 sm:p-4 lg:p-5">
+                  <div className="relative w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 bg-black border-2 border-[#ff55a3] overflow-hidden shadow-[0_0_16px_rgba(255,85,163,0.25)]">
+                    <Image
+                      src="/assets/tars.jpg"
+                      alt="The Automation & Robotics Society (TARS) Logo"
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-pixel text-[10px] sm:text-xs lg:text-sm text-[#ff55a3] leading-snug mb-1 sm:mb-1.5">
+                      The Automation &amp; Robotics Society (TARS)
+                    </h3>
+                    <p className="font-vt323 text-lg sm:text-2xl lg:text-[26px] text-white leading-[1.15]">
+                      Combat bots, autonomous drones &amp; IoT showcases.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1275,25 +1277,25 @@ export function DonkeyKongWorld() {
           style={getTierStyle(5)}
         >
           <div className="w-full max-w-3xl py-1">
-            <div className="bg-[#06060b]/95 backdrop-blur-[2px] border-2 border-[#00e5ff]/50 border-t-4 border-t-[#00e5ff] p-4 sm:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
-              <p className="font-pixel text-[9px] sm:text-[11px] text-[#00e5ff] flex items-center gap-2 mb-3 sm:mb-4 tracking-wide">
-                <HelpCircle className="w-4 h-4 shrink-0" /> 20m // QUICK FAQS
+            <div className="bg-[#06060b]/95 backdrop-blur-[2px] border-2 border-[#00e5ff]/50 border-t-4 border-t-[#00e5ff] p-4 sm:p-7 lg:p-8 shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+              <p className="font-pixel text-[10px] sm:text-xs lg:text-sm text-[#00e5ff] flex items-center gap-2 mb-3.5 sm:mb-5 tracking-wide">
+                <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> 20m // QUICK FAQS
               </p>
-              <div className="space-y-2.5 sm:space-y-3.5">
+              <div className="space-y-3.5 sm:space-y-5">
                 {ACCOMMODATION_INFO.faqs.map((faq, i) => (
                   <div
                     key={i}
-                    className="bg-white/[0.04] border border-white/10 border-l-4 border-l-[#00e5ff] p-3 sm:p-4"
+                    className="bg-white/[0.04] border border-white/10 border-l-4 border-l-[#00e5ff] p-3.5 sm:p-5 lg:p-6"
                   >
-                    <div className="flex items-start gap-2 mb-1">
-                      <span className="shrink-0 font-pixel text-[8px] px-1.5 py-0.5 bg-[#00e5ff]/20 border border-[#00e5ff]/60 text-[#00e5ff]">
+                    <div className="flex items-start gap-2.5 mb-1.5 sm:mb-2">
+                      <span className="shrink-0 font-pixel text-[9px] sm:text-[10px] px-2 py-0.5 bg-[#00e5ff]/20 border border-[#00e5ff]/60 text-[#00e5ff]">
                         Q{i + 1}
                       </span>
-                      <p className="font-pixel text-[9px] sm:text-[10px] text-[#00e5ff] leading-relaxed">
+                      <p className="font-pixel text-[10px] sm:text-xs lg:text-sm text-[#00e5ff] leading-relaxed">
                         {faq.q}
                       </p>
                     </div>
-                    <p className="font-vt323 text-lg sm:text-xl lg:text-2xl text-zinc-100 leading-snug pl-1">
+                    <p className="font-vt323 text-xl sm:text-2xl lg:text-[28px] text-zinc-100 leading-snug pl-1">
                       {faq.a}
                     </p>
                   </div>
@@ -1383,18 +1385,21 @@ export function DonkeyKongWorld() {
                 })}
               </div>
 
-              {/* Compact / Mobile (< lg): 1-row endless bidirectional marquee strip */}
+              {/* Compact / Mobile (< lg): 1-row endless bidirectional swipable marquee strip */}
               <div
-                className="lg:hidden w-full overflow-hidden py-1.5 touch-pan-y"
+                ref={galleryViewportRef}
+                className="lg:hidden w-full overflow-hidden py-1.5 touch-pan-y select-none cursor-grab active:cursor-grabbing"
                 onTouchStart={(e) => {
                   galleryPausedRef.current = true;
                   galleryTouchXRef.current = e.touches[0].clientX;
+                  galleryDragDistRef.current = 0;
                 }}
                 onTouchMove={(e) => {
                   if (galleryTouchXRef.current === null) return;
                   const x = e.touches[0].clientX;
                   const dx = x - galleryTouchXRef.current;
                   galleryTouchXRef.current = x;
+                  galleryDragDistRef.current += Math.abs(dx);
                   const el = galleryTrackRef.current;
                   if (!el) return;
                   const half = el.scrollWidth / 2;
@@ -1409,6 +1414,38 @@ export function DonkeyKongWorld() {
                   galleryTouchXRef.current = null;
                   galleryPausedRef.current = false;
                 }}
+                onTouchCancel={() => {
+                  galleryTouchXRef.current = null;
+                  galleryPausedRef.current = false;
+                }}
+                onMouseDown={(e) => {
+                  galleryPausedRef.current = true;
+                  galleryTouchXRef.current = e.clientX;
+                  galleryDragDistRef.current = 0;
+                }}
+                onMouseMove={(e) => {
+                  if (galleryTouchXRef.current === null) return;
+                  const dx = e.clientX - galleryTouchXRef.current;
+                  galleryTouchXRef.current = e.clientX;
+                  galleryDragDistRef.current += Math.abs(dx);
+                  const el = galleryTrackRef.current;
+                  if (!el) return;
+                  const half = el.scrollWidth / 2;
+                  if (half <= 0) return;
+                  galleryOffsetRef.current += dx;
+                  while (galleryOffsetRef.current > 0) galleryOffsetRef.current -= half;
+                  while (galleryOffsetRef.current <= -half) galleryOffsetRef.current += half;
+                  el.style.transform = `translate3d(${galleryOffsetRef.current}px, 0, 0)`;
+                  syncSlideshowToMarquee();
+                }}
+                onMouseUp={() => {
+                  galleryTouchXRef.current = null;
+                  galleryPausedRef.current = false;
+                }}
+                onMouseLeave={() => {
+                  galleryTouchXRef.current = null;
+                  galleryPausedRef.current = false;
+                }}
               >
                 <div ref={galleryTrackRef} className="flex w-max will-change-transform">
                   {[0, 1].map((copyIdx) => (
@@ -1420,6 +1457,7 @@ export function DonkeyKongWorld() {
                             key={`${copyIdx}-${i}`}
                             type="button"
                             onClick={() => {
+                              if (galleryDragDistRef.current > 8) return;
                               playSfx("blip");
                               setFeaturedGalleryIdx(i);
                               setLightboxImg(img);
