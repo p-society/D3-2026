@@ -43,6 +43,7 @@ export function ContactScreen() {
   const { playSfx } = useRetroAudio();
   const [choice, setChoice] = useState<"yes" | "no">("yes");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [formData, setFormData] = useState({ name: "", email: "", query: "" });
 
@@ -63,23 +64,53 @@ export function ContactScreen() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     setSubmitError(null);
+
+    const serviceId = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID?.trim();
+    const templateId = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID?.trim();
+    const publicKey = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY?.trim();
+
+    if (!serviceId || !templateId || !publicKey) {
+      setSubmitError(
+        "Service temporarily unavailable — we are working to fix it. Please reach out via email or phone above."
+      );
+      return;
+    }
+
+    setSending(true);
     try {
-      const res = await fetch("/api/contact", {
+      const name = formData.name.trim();
+      const email = formData.email.trim();
+      const query = formData.query.trim();
+
+      const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          service_id: serviceId,
+          template_id: templateId,
+          user_id: publicKey,
+          template_params: {
+            from_name: name,
+            from_email: email,
+            reply_to: email,
+            message: query,
+            name,
+            email,
+            query,
+          },
+        }),
       });
-      const data = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-      } | null;
-      if (!res.ok || !data?.ok) {
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
         setSubmitError(
-          data?.error ?? "Unable to send transmission. Please try again."
+          errText || "Unable to send transmission. Please try again."
         );
         return;
       }
+
       playSfx("coin");
       setSubmitted(true);
       setTimeout(() => {
@@ -88,6 +119,8 @@ export function ContactScreen() {
       }, 4000);
     } catch {
       setSubmitError("Network error. Please check your connection and retry.");
+    } finally {
+      setSending(false);
     }
   };
 
@@ -335,9 +368,10 @@ export function ContactScreen() {
                 )}
                 <button
                   type="submit"
-                  className="w-full py-3 bg-[#00f0ff] hover:bg-[#00f0ff]/90 text-black font-pixel text-[10px] font-bold border-2 border-white cursor-pointer"
+                  disabled={sending}
+                  className="w-full py-3 bg-[#00f0ff] hover:bg-[#00f0ff]/90 disabled:opacity-60 disabled:cursor-not-allowed text-black font-pixel text-[10px] font-bold border-2 border-white cursor-pointer"
                 >
-                  TRANSMIT QUERY
+                  {sending ? "TRANSMITTING..." : "TRANSMIT QUERY"}
                 </button>
               </form>
             )}
