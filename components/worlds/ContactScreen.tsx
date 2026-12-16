@@ -95,6 +95,8 @@ export function ContactScreen() {
             from_name: name,
             from_email: email,
             reply_to: email,
+            subject: `D³ Fest 2026 Inquiry from ${name}`,
+            title: `D³ Fest 2026 Inquiry from ${name}`,
             message: query,
             name,
             email,

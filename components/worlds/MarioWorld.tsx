@@ -1420,15 +1420,14 @@ export function MarioWorld() {
       {activeStage === 0 && (
         <section className="fixed inset-x-0 top-[clamp(2.75rem,7dvh,4rem)] bottom-[clamp(2.5rem,7dvh,4rem)] z-20 px-2.5 sm:px-6 flex justify-center text-center pointer-events-none overflow-y-auto overflow-x-hidden">
           <div className="my-auto w-full max-w-5xl mx-auto pointer-events-auto flex flex-col items-center">
-            <div className="relative w-[clamp(90px,min(76vw,52dvh),580px)] sm:w-[clamp(140px,min(58vw,64dvh),620px)] 2xl:w-[clamp(260px,min(55vw,66dvh),680px)] h-[clamp(28px,21dvh,210px)] mx-auto mb-[clamp(2px,1dvh,10px)] drop-shadow-[0_6px_0_rgba(0,0,0,0.7)]">
-              <Image
-                src="/assets/logo.png"
-                alt="D³ FEST '26"
-                fill
-                priority
-                className="object-contain"
-              />
-            </div>
+            <Image
+              src="/assets/d3fest-logo.png"
+              alt="D³ FEST '26"
+              width={820}
+              height={320}
+              priority
+              className="w-[86vw] max-w-[760px] h-auto max-h-[28dvh] object-contain mx-auto mb-2 drop-shadow-[0_6px_0_rgba(0,0,0,0.7)] shrink-0"
+            />
 
             <h1 className="font-mario text-[clamp(0.5rem,min(4.8vw,4dvh),2.5rem)] text-[#ffe600] drop-shadow-[4px_4px_0_#000] mb-[clamp(2px,1dvh,10px)] leading-tight">
               {FEST_CONFIG.motto}

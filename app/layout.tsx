@@ -22,7 +22,9 @@ export const metadata: Metadata = {
   description:
     "D³ Fest '26 (Dream. Dare. Develop.) — East India's Biggest Techfest at IIIT Bhubaneswar. Enter the interactive retro Arcadeverse.",
   icons: {
-    icon: "/assets/logo.png",
+    icon: "/favicon.png",
+    shortcut: "/favicon.png",
+    apple: "/favicon.png",
   },
 };
 
