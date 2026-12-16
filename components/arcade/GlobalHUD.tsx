@@ -97,9 +97,9 @@ export function GlobalHUD() {
             className="flex items-center gap-2 shrink-0"
             aria-label="D3 Fest 2026 Home"
           >
-            <div className="relative w-16 min-[380px]:w-20 sm:w-24 xl:w-28 h-8 sm:h-9">
+            <div className="relative w-28 min-[380px]:w-32 sm:w-40 xl:w-48 h-12 sm:h-14">
               <Image
-                src="/assets/logo.png"
+                src="/assets/d3fest-logo.png"
                 alt="D³ FEST '26"
                 fill
                 priority
