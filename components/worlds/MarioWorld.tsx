@@ -1564,7 +1564,7 @@ export function MarioWorld() {
                     href="/events"
                     className="px-[clamp(10px,2.5vw,20px)] py-[clamp(4px,0.9dvh,8px)] rounded-full bg-[#ffe600] hover:bg-[#fde047] text-black font-pixel text-[clamp(6.5px,min(2.3vw,1.5dvh),10px)] font-bold border-2 border-black shadow-[0_4px_0_#000] transition-transform active:translate-y-0.5"
                   >
-                    VIEW ALL 17 EVENTS →
+                    VIEW ALL 18 EVENTS →
                   </Link>
                   <a
                     href="https://drive.google.com/file/d/1iyiSNVeNCb1sEuLReG3oIY8hC8bFBZ0u/view"

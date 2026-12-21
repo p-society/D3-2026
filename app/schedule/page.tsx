@@ -23,7 +23,7 @@ interface ScheduleSlot {
 function assignDayAndSlot(ev: EventItem): ScheduleSlot {
   return {
     event: ev,
-    slotTime: "TBA",
+    slotTime: ev.date || "TBA",
     track: ev.category,
   };
 }
@@ -77,7 +77,7 @@ export default function SchedulePage() {
               NO QUESTS SAVED FOR THIS FILTER YET
             </p>
             <p className="font-vt323 text-xl text-zinc-400 mb-4">
-              Bookmark events below or in the 17-Arena Hub to build your personal fest itinerary.
+              Bookmark events below or in the 18-Arena Hub to build your personal fest itinerary.
             </p>
             <button
               type="button"
@@ -101,7 +101,7 @@ export default function SchedulePage() {
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-4">
-                    <div className="shrink-0 w-fit sm:w-24 px-3 py-1.5 sm:p-2 bg-black border border-[#ffe600]/50 text-center">
+                    <div className="shrink-0 w-fit sm:w-32 px-3 py-1.5 sm:p-2 bg-black border border-[#ffe600]/50 text-center">
                       <p className="font-vt323 text-xl text-[#ffe600] leading-tight">
                         {slotTime}
                       </p>
@@ -111,9 +111,6 @@ export default function SchedulePage() {
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="px-2 py-0.5 bg-black border border-[#00f0ff]/40 text-[#00f0ff] font-pixel text-[8px]">
                           {event.category}
-                        </span>
-                        <span className="font-pixel text-[8px] text-zinc-400">
-                          {event.level}
                         </span>
                       </div>
                       <h2 className="font-pixel text-sm sm:text-base text-white">
@@ -129,7 +126,7 @@ export default function SchedulePage() {
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5 text-[#ffe600]" />
-                          Team: {event.teamFormat || "Open"}
+                          {event.time || "TBA"}
                         </span>
                       </div>
                     </div>

@@ -721,7 +721,7 @@ export function SpaceInvadersWorld() {
 
           <div className="flex flex-col sm:flex-row gap-3">
             <a
-              href="https://drive.google.com/file/d/1Hz0RGBkxDozDNlI-VT3h-9-4tyr4WYaF/view?usp=drivesdk"
+              href="https://drive.google.com/file/d/1Opxawim3btkBWCsGd9aEfBl1NgdjwHHW/view?usp=sharing"
               target="_blank"
               rel="noreferrer"
               onClick={() => playSfx("powerup")}

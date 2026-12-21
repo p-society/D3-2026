@@ -233,6 +233,7 @@ function buildPacMazeGrid(): {
     (p: { r: number; c: number }) => p.r <= 6 && p.c >= 7 && p.c <= 13,
     (p: { r: number; c: number }) => p.r <= 6 && p.c >= 14,
     (p: { r: number; c: number }) => p.r >= 7 && p.r <= 13 && p.c <= 7,
+    (p: { r: number; c: number }) => p.r >= 7 && p.r <= 13 && p.c >= 8 && p.c <= 12,
     (p: { r: number; c: number }) => p.r >= 7 && p.r <= 13 && p.c >= 13,
     (p: { r: number; c: number }) => p.r >= 14 && p.c <= 6,
     (p: { r: number; c: number }) => p.r >= 14 && p.c >= 7 && p.c <= 13,
@@ -253,13 +254,13 @@ function buildPacMazeGrid(): {
     }
   }
 
-  if (chosenBigDots.length < 8) {
+  if (chosenBigDots.length < 9) {
     const remaining = pelletCandidates.filter(
       (cand) =>
         !chosenBigDots.some((ch) => ch.r === cand.r && ch.c === cand.c)
     );
     for (const cand of remaining) {
-      if (chosenBigDots.length >= 8) break;
+      if (chosenBigDots.length >= 9) break;
       chosenBigDots.push(cand);
     }
   }
@@ -303,7 +304,7 @@ export function PacManMaze() {
 
   const [hudScore, setHudScore] = useState(0);
   const [hudHighScore, setHudHighScore] = useState(10000);
-  const [hudBigDots, setHudBigDots] = useState(8);
+  const [hudBigDots, setHudBigDots] = useState(9);
   const [hudLives, setHudLives] = useState(3);
   const [hudLevel, setHudLevel] = useState(1);
   const [mobileGameOpen, setMobileGameOpen] = useState(false);
@@ -1155,13 +1156,10 @@ export function PacManMaze() {
               }
             });
 
-            // PAUSE GAME & SHOW 2 EXAGGERATED EVENTS (AND 3 ON THE 8TH DOT TO COVER ALL 17)!
-            const batchIdx = powerBatchRef.current % 8;
+            // PAUSE GAME & SHOW 2 EXAGGERATED EVENTS PER POWER DOT ACROSS ALL 9 DOTS (18 EVENTS)!
+            const batchIdx = powerBatchRef.current % 9;
             powerBatchRef.current += 1;
-            const pair =
-              batchIdx < 7
-                ? FEST_CONFIG.events.slice(batchIdx * 2, batchIdx * 2 + 2)
-                : FEST_CONFIG.events.slice(14, 17);
+            const pair = FEST_CONFIG.events.slice(batchIdx * 2, batchIdx * 2 + 2);
             powerPopupOpenRef.current = true;
             setPowerPopupEvents(pair);
           } else {
@@ -1602,12 +1600,11 @@ export function PacManMaze() {
   }, [searchQuery, selectedCategory, onlySaved, state.savedEventIds]);
 
   // Layout around the centered Pac-Man cabinet:
-  // Top Row (4 events) -> Middle Left (3) + Center Game + Middle Right (3) -> Bottom Row (4) + Centered Final Row (3)
+  // Top Row (4 events) -> Middle Left (2) + Center Game + Middle Right (2) -> Bottom Flex Grid (10 events: 4/3/2/1 per row, leftover centered & slightly wider)
   const topRowEvents = filteredEvents.slice(0, 4);
-  const leftEvents = filteredEvents.slice(4, 7);
-  const rightEvents = filteredEvents.slice(7, 10);
-  const bottomRow4 = filteredEvents.slice(10, 14);
-  const bottomRow3 = filteredEvents.slice(14);
+  const leftEvents = filteredEvents.slice(4, 6);
+  const rightEvents = filteredEvents.slice(6, 8);
+  const bottomEvents = filteredEvents.slice(8);
 
   const renderPacManCard = useCallback(
     (ev: EventItem, idx: number) => {
@@ -1623,8 +1620,8 @@ export function PacManMaze() {
         {/* Classic Pac-Man Header + Animated Ghost */}
         <div>
           <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#2121ff]/50">
-            <div className="flex items-center gap-1.5">
-              <div className={state.reducedMotion ? "" : "animate-bounce"}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className={state.reducedMotion ? "" : "animate-bounce shrink-0"}>
                 <MiniGhostBadge color={accent} />
               </div>
               <span
@@ -1634,22 +1631,54 @@ export function PacManMaze() {
                 {ev.category.toUpperCase()}
               </span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897] animate-pulse" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897] animate-pulse" />
               <span className="w-2 h-2 rounded-full bg-[#ffff00] animate-ping" />
             </div>
           </div>
 
-          <h3 className="font-pixel text-[10px] sm:text-xs text-[#ffff00] mb-1 leading-snug">
-            {ev.title}
-          </h3>
+          <div className="flex items-start justify-between gap-2 mb-1">
+            <h3 className="font-pixel text-[10px] sm:text-xs text-[#ffff00] leading-snug min-w-0">
+              {ev.title}
+            </h3>
+            {(ev.unstopLink || ev.stateRounds?.length) && ev.teamFormat && (
+              <span className="px-1.5 py-0.5 bg-black/90 border border-[#00ffff]/50 font-vt323 text-sm leading-none text-[#00ffff] whitespace-nowrap shrink-0">
+                {ev.teamFormat}
+              </span>
+            )}
+          </div>
           <p className="font-pixel text-[7px] text-[#00ffff] mb-1.5">
             {ev.subtitle}
           </p>
           <p className="font-vt323 text-lg text-[#ffb897] leading-tight mb-2 line-clamp-2">
             {hype?.shortDesc ?? ev.description}
           </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-vt323 text-base text-white mb-1.5">
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[#ffb852] shrink-0" />
+              <span>{ev.venue}</span>
+            </span>
+            <span className="text-[#2121ff] select-none">|</span>
+            {ev.category === "Workshops & Tech Talk" ||
+            ev.category === "Ceremonies" ||
+            ev.id === "experience-center" ? (
+              <span className="inline-flex items-center gap-1 text-[#ffff00]">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>{ev.time || "TBA"}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[#ffff00]">
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <span>{ev.prize || "TBA"}</span>
+              </span>
+            )}
+            <span className="text-[#2121ff] select-none">|</span>
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5 text-[#00ffff] shrink-0" />
+              <span>{ev.date}</span>
+            </span>
+          </div>
         </div>
 
         {/* Continuous Pac-Man Chomp Track */}
@@ -1728,16 +1757,41 @@ export function PacManMaze() {
     [leftEvents, renderPacManCard]
   );
   const rightCards = useMemo(
-    () => rightEvents.map((ev, idx) => renderPacManCard(ev, idx + 7)),
+    () => rightEvents.map((ev, idx) => renderPacManCard(ev, idx + 6)),
     [rightEvents, renderPacManCard]
   );
-  const bottomRow4Cards = useMemo(
-    () => bottomRow4.map((ev, idx) => renderPacManCard(ev, idx + 10)),
-    [bottomRow4, renderPacManCard]
+  const bottomFullCards = useMemo(
+    () =>
+      bottomEvents
+        .slice(0, 8)
+        .map((ev, idx) => renderPacManCard(ev, idx + 8)),
+    [bottomEvents, renderPacManCard]
   );
-  const bottomRow3Cards = useMemo(
-    () => bottomRow3.map((ev, idx) => renderPacManCard(ev, idx + 14)),
-    [bottomRow3, renderPacManCard]
+  const bottomLastCards = useMemo(
+    () =>
+      bottomEvents.slice(8).map((ev, idx) => (
+        <div
+          key={ev.id}
+          className="w-[min(420px,36%)] min-w-0 flex [&>*]:w-full [&>*]:min-w-0"
+        >
+          {renderPacManCard(ev, idx + 16)}
+        </div>
+      )),
+    [bottomEvents, renderPacManCard]
+  );
+  const allCompactCards = useMemo(
+    () =>
+      filteredEvents.map((ev, idx) => (
+        <div
+          key={ev.id}
+          className="min-w-0 w-full sm:w-auto sm:basis-[calc((100%-16px)/2)] sm:max-w-[calc((100%-12px)/2)] md:basis-[calc((100%-28px)/3)] md:max-w-[360px] lg:basis-[calc((100%-40px)/4)] lg:max-w-[400px] grow flex"
+        >
+          <div className="min-w-0 w-full flex [&>*]:w-full [&>*]:min-w-0">
+            {renderPacManCard(ev, idx)}
+          </div>
+        </div>
+      )),
+    [filteredEvents, renderPacManCard]
   );
 
   return (
@@ -1765,7 +1819,7 @@ export function PacManMaze() {
             D³ FEST EVENTS
           </h1>
           <p className="font-vt323 text-xl text-[#ffb897] mb-3">
-            Eat the <span className="text-[#ffff00]">8 Blinking Big Dots</span> inside the <span className="text-[#00ffff]">D3 FEST</span> maze to pause &amp; reveal exaggerated 2-event spotlights!
+            Eat the <span className="text-[#ffff00]">9 Blinking Big Dots</span> inside the <span className="text-[#00ffff]">D3 FEST</span> maze to pause &amp; reveal exaggerated 2-event spotlights!
           </p>
           <div className="relative w-full max-w-xs mx-auto">
             <Search className="w-3.5 h-3.5 text-[#ffff00] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1773,7 +1827,7 @@ export function PacManMaze() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search all 17 events..."
+              placeholder="Search all 18 events..."
               className="w-full bg-black/90 border-2 border-[#2121ff] focus:border-[#ffff00] pl-8 pr-3 py-1.5 text-white font-vt323 text-lg outline-none"
             />
           </div>
@@ -1840,17 +1894,17 @@ export function PacManMaze() {
         </div>
 
         <div className="flex flex-col">
-          {/* ONE ROW OF EVENTS DIRECTLY ABOVE THE GAME (Below game on mobile) */}
+          {/* ONE ROW OF EVENTS DIRECTLY ABOVE THE GAME (Desktop xl+ only) */}
           {topRowEvents.length > 0 && (
-            <div className="order-2 xl:order-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            <div className="hidden xl:grid xl:grid-cols-4 gap-3 mb-6">
               {topRowCards}
             </div>
           )}
 
-          {/* MIDDLE ROW: LEFT EVENTS + STRETCHED CENTERED 1980 PAC-MAN D3 GAME + RIGHT EVENTS */}
-          <div className="order-1 xl:order-2 grid grid-cols-1 xl:grid-cols-12 gap-4 items-center mb-6">
-          {/* Left Column (3 Events) */}
-          <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 order-2 xl:order-1">
+          {/* MIDDLE ROW: LEFT EVENTS (2) + CENTERED PAC-MAN + RIGHT EVENTS (2) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center mb-6">
+          {/* Left Column (2 Events, Desktop xl+ only) */}
+          <div className="hidden xl:grid xl:col-span-3 xl:grid-cols-1 gap-3 xl:order-1">
             {leftCards}
           </div>
 
@@ -1883,7 +1937,7 @@ export function PacManMaze() {
                         PLAY D³ PAC-MAN!
                       </p>
                       <p className="font-pixel text-[8px] sm:text-[8.5px] text-[#00ffff] mt-1.5 animate-pulse">
-                        EAT 8 POWER DOTS • TAP TO LAUNCH
+                        EAT 9 POWER DOTS • TAP TO LAUNCH
                       </p>
                     </div>
                   </div>
@@ -1939,7 +1993,7 @@ export function PacManMaze() {
                 </div>
                 <div className="text-right">
                   <p className="text-[#00ffff]">BIG DOTS</p>
-                  <p className="text-[#ffb897]">{hudBigDots}/8</p>
+                  <p className="text-[#ffb897]">{hudBigDots}/9</p>
                 </div>
               </div>
 
@@ -1951,7 +2005,7 @@ export function PacManMaze() {
                 onClick={() => {
                   if (powerPopupOpenRef.current) dismissPowerPopupAndResume();
                 }}
-                className={`relative w-[min(100%,420px,calc(100dvh-11.5rem))] xl:w-full aspect-square xl:aspect-auto xl:h-[clamp(260px,56dvh,560px)] bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden ${
+                className={`relative w-[min(100%,420px,calc(100dvh-11.5rem))] xl:w-[min(100%,540px,58dvh)] aspect-square bg-black border-2 border-[#1a1a40] rounded-lg overflow-hidden ${
                   gameStarted ? "touch-none" : "touch-pan-y"
                 }`}
               >
@@ -1963,19 +2017,19 @@ export function PacManMaze() {
 
                 {/* START GAME OVERLAY (Game starts ONLY when user clicks START GAME) */}
                 {!gameStarted && (
-                  <div className="absolute inset-0 z-25 bg-black/80 backdrop-blur-[1px] flex flex-col items-center justify-center p-4 sm:p-5 text-center">
-                    <p className="font-pac text-xl sm:text-3xl text-[#ffff00] mb-2 drop-shadow-[0_0_12px_rgba(255,255,0,0.6)]">
+                  <div className="absolute inset-0 z-25 bg-black/80 backdrop-blur-[1px] flex flex-col items-center justify-center p-[clamp(0.5rem,2dvh,1.25rem)] text-center overflow-hidden">
+                    <p className="font-pac text-[clamp(1rem,min(5vw,4dvh),1.875rem)] text-[#ffff00] mb-[clamp(0.25rem,1dvh,0.5rem)] leading-tight drop-shadow-[0_0_12px_rgba(255,255,0,0.6)]">
                       D³ PAC-MAN
                     </p>
-                    <p className="font-vt323 text-lg sm:text-2xl text-[#ffb897] mb-4 sm:mb-5 max-w-xs leading-snug">
-                      Eat the 8 Big Power Dots to unlock wild event spotlights! Watch out for Blinky, Pinky, Inky &amp; Clyde!
+                    <p className="font-vt323 text-[clamp(0.85rem,min(3.8vw,2.6dvh),1.4rem)] text-[#ffb897] mb-[clamp(0.5rem,1.8dvh,1.25rem)] max-w-xs leading-snug">
+                      Eat the 9 Big Power Dots to unlock wild event spotlights! Watch out for Blinky, Pinky, Inky &amp; Clyde!
                     </p>
                     <button
                       type="button"
                       onClick={startGame}
-                      className="flex items-center gap-2 px-6 sm:px-7 py-3 sm:py-3.5 bg-[#ffff00] hover:bg-[#fde047] text-black font-pixel text-xs sm:text-sm font-bold border-4 border-white shadow-[0_0_25px_rgba(255,255,0,0.6)] cursor-pointer active:translate-y-0.5"
+                      className="flex items-center gap-2 px-[clamp(0.9rem,3vw,1.75rem)] py-[clamp(0.45rem,1.4dvh,0.875rem)] bg-[#ffff00] hover:bg-[#fde047] text-black font-pixel text-[clamp(9px,min(2.5vw,1.8dvh),14px)] font-bold border-4 border-white shadow-[0_0_25px_rgba(255,255,0,0.6)] cursor-pointer active:translate-y-0.5"
                     >
-                      <Play className="w-4 h-4 fill-black" />
+                      <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black shrink-0" />
                       START GAME
                     </button>
                   </div>
@@ -1995,9 +2049,6 @@ export function PacManMaze() {
                       </svg>
                     ))}
                   </div>
-                  <span className="font-pixel text-[8px] text-[#ffb852]">
-                    🍒 LVL {hudLevel}
-                  </span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
@@ -2031,22 +2082,29 @@ export function PacManMaze() {
             </div>
           </div>
 
-          {/* Right Column (3 Events) */}
-          <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 order-3">
+          {/* Right Column (2 Events, Desktop xl+ only) */}
+          <div className="hidden xl:grid xl:col-span-3 xl:grid-cols-1 gap-3 xl:order-3">
             {rightCards}
           </div>
         </div>
         </div>
 
-        {/* BOTTOM EVENTS: 4-CARD ROW + CENTER-ALIGNED FINAL 3 CARDS */}
-        {bottomRow4.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-            {bottomRow4Cards}
+        {/* COMPACT (< xl): ALL EVENTS IN UNIFIED RESPONSIVE 1/2/3/4-COLUMN CENTERED FLEX GRID */}
+        {filteredEvents.length > 0 && (
+          <div className="xl:hidden flex flex-wrap justify-center gap-3 mb-10">
+            {allCompactCards}
           </div>
         )}
-        {bottomRow3.length > 0 && (
-          <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3 mb-10">
-            {bottomRow3Cards}
+
+        {/* DESKTOP (xl+): BOTTOM EVENTS IN GUARANTEED 4 + 4 + 2 CENTERED (SLIGHTLY WIDER 2) */}
+        {bottomFullCards.length > 0 && (
+          <div className="hidden xl:grid xl:grid-cols-4 gap-3 mb-3">
+            {bottomFullCards}
+          </div>
+        )}
+        {bottomLastCards.length > 0 && (
+          <div className="hidden xl:flex xl:justify-center gap-3 mb-10">
+            {bottomLastCards}
           </div>
         )}
 
@@ -2071,7 +2129,7 @@ export function PacManMaze() {
           className="fixed inset-0 z-[112] bg-black/85 backdrop-blur-md flex justify-center p-2.5 sm:p-5 overflow-y-auto overflow-x-hidden cursor-pointer"
         >
           <div
-            className="my-auto w-full max-w-3xl bg-[#04061f] border-4 border-[#ffff00] p-[clamp(0.5rem,1.8dvh,1.5rem)] shadow-[0_0_70px_rgba(255,255,0,0.55),0_0_120px_rgba(255,0,127,0.35)] relative overflow-hidden"
+            className="my-auto w-full max-w-4xl bg-[#04061f] border-4 border-[#ffff00] p-[clamp(0.75rem,2.4dvh,2rem)] shadow-[0_0_70px_rgba(255,255,0,0.55),0_0_120px_rgba(255,0,127,0.35)] relative overflow-hidden"
           >
             {/* Electric Diagonal Stripes Accent */}
             <div
@@ -2105,7 +2163,7 @@ export function PacManMaze() {
                 return (
                   <div
                     key={ev.id}
-                    className="relative bg-black border-2 sm:border-4 p-[clamp(0.35rem,1.3dvh,1rem)] flex flex-col justify-between shadow-[4px_4px_0_#000] sm:shadow-[6px_6px_0_#000]"
+                    className="relative bg-black border-2 sm:border-4 p-[clamp(0.5rem,1.6dvh,1.25rem)] flex flex-col justify-between shadow-[4px_4px_0_#000] sm:shadow-[6px_6px_0_#000]"
                     style={{
                       borderColor: col,
                       transform: idx % 2 === 0 ? "rotate(-0.4deg)" : "rotate(0.4deg)",
@@ -2121,17 +2179,17 @@ export function PacManMaze() {
                         </span>
                         <MiniGhostBadge color={col} />
                       </div>
-                      <h3 className="font-pixel text-[clamp(0.55rem,min(2.8vw,1.8dvh),0.95rem)] text-white mb-[clamp(0.15rem,0.5dvh,0.4rem)]">
+                      <h3 className="font-pixel text-[clamp(0.65rem,min(3.2vw,2.1dvh),1.1rem)] text-white mb-[clamp(0.2rem,0.6dvh,0.45rem)]">
                         {ev.title}
                       </h3>
                       <p
-                        className="font-pac text-[clamp(0.6rem,min(3vw,2.1dvh),1.15rem)] leading-snug mb-[clamp(0.15rem,0.6dvh,0.5rem)]"
+                        className="font-pac text-[clamp(0.7rem,min(3.4vw,2.4dvh),1.3rem)] leading-snug mb-[clamp(0.2rem,0.7dvh,0.55rem)]"
                         style={{ color: col }}
                       >
                         {hype?.line ?? ev.subtitle}
                       </p>
                     </div>
-                    <p className="font-vt323 text-[clamp(0.75rem,min(3.8vw,2.4dvh),1.3rem)] text-zinc-100 leading-tight border-t border-white/15 pt-[clamp(0.2rem,0.7dvh,0.5rem)] line-clamp-2 sm:line-clamp-none">
+                    <p className="font-vt323 text-[clamp(0.85rem,min(4.2vw,2.7dvh),1.45rem)] text-zinc-100 leading-tight border-t border-white/15 pt-[clamp(0.25rem,0.8dvh,0.55rem)] line-clamp-2 sm:line-clamp-none">
                       {hype?.shortDesc ?? ev.description}
                     </p>
                   </div>
@@ -2151,7 +2209,7 @@ export function PacManMaze() {
       {/* Craft N Code State Qualifier Modal — Pac-Man Maze Theme */}
       {craftEvent && (
         <div
-          className="fixed inset-0 z-[115] flex justify-center p-2.5 sm:p-5 bg-black/90 backdrop-blur-md overflow-y-auto overflow-x-hidden"
+          className="fixed inset-0 z-[125] flex justify-center p-2.5 sm:p-5 bg-black/90 backdrop-blur-md overflow-y-auto overflow-x-hidden"
           onClick={() => setCraftEvent(null)}
         >
           <div
@@ -2249,6 +2307,12 @@ export function PacManMaze() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
+                  {(selectedEvent.unstopLink || selectedEvent.stateRounds?.length) &&
+                    selectedEvent.teamFormat && (
+                      <span className="px-2 py-0.5 bg-black border border-[#00ffff]/60 font-vt323 text-base sm:text-lg leading-none text-[#00ffff] whitespace-nowrap">
+                        {selectedEvent.teamFormat}
+                      </span>
+                    )}
                   <div className="hidden sm:flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]" />
                     <span className="w-1.5 h-1.5 rounded-full bg-[#ffb897]" />
@@ -2286,19 +2350,30 @@ export function PacManMaze() {
                 {selectedEvent.description}
               </p>
 
-              {/* Maze Telemetry Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[clamp(0.35rem,1dvh,0.65rem)] bg-black p-[clamp(0.4rem,1.2dvh,0.75rem)] border-2 border-[#2121ff] font-vt323 text-[clamp(0.85rem,min(4vw,2.5dvh),1.2rem)] text-white mb-[clamp(0.4rem,1.3dvh,1rem)]">
-                <div className="flex items-center justify-start gap-2">
-                  <Calendar className="w-4 h-4 text-[#00ffff] shrink-0" />
-                  <span>{selectedEvent.date}</span>
-                </div>
-                <div className="flex items-center justify-start gap-2">
-                  <Clock className="w-4 h-4 text-[#ffff00] shrink-0" />
-                  <span>{selectedEvent.time}</span>
-                </div>
-                <div className="flex items-center justify-start gap-2 sm:col-span-2 border-t border-[#2121ff]/40 pt-1.5">
+              {/* Maze Telemetry Grid: Venue | Prize (or Time for non-competitions) | Date in one line */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 bg-black p-[clamp(0.45rem,1.3dvh,0.8rem)] border-2 border-[#2121ff] font-vt323 text-[clamp(1rem,min(4.4vw,2.8dvh),1.4rem)] text-white mb-[clamp(0.4rem,1.3dvh,1rem)]">
+                <div className="flex items-center gap-1.5">
                   <MapPin className="w-4 h-4 text-[#ffb852] shrink-0" />
                   <span>{selectedEvent.venue}</span>
+                </div>
+                <span className="text-[#2121ff] select-none">|</span>
+                {selectedEvent.category === "Workshops & Tech Talk" ||
+                selectedEvent.category === "Ceremonies" ||
+                selectedEvent.id === "experience-center" ? (
+                  <div className="flex items-center gap-1.5 text-[#ffff00]">
+                    <Clock className="w-4 h-4 shrink-0" />
+                    <span>Time: {selectedEvent.time || "TBA"}</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 text-[#ffff00]">
+                    <Trophy className="w-4 h-4 shrink-0" />
+                    <span>Prize: {selectedEvent.prize || "TBA"}</span>
+                  </div>
+                )}
+                <span className="text-[#2121ff] select-none">|</span>
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-[#00ffff] shrink-0" />
+                  <span>{selectedEvent.date}</span>
                 </div>
               </div>
 
