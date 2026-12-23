@@ -160,16 +160,17 @@ export const FEST_CONFIG = {
       subtitle: "DIGITAL EXPERIENCE SPRINT",
       category: "Tech events",
       description: "Transform complex problem statements into intuitive, accessible, and aesthetically compelling UI/UX solutions emphasizing usability, accessibility, and design thinking.",
-      date: "TBA",
-      time: "TBA",
+      date: "7 Feb 2027",
+      time: "8:30 AM - 1:30 PM",
       venue: "IIIT BBSR",
-      teamFormat: "1 - 2 Members",
-      unstopLink: "",
+      prize: "₹15,000",
+      teamFormat: "2 - 4 Members",
+      unstopLink: "https://unstop.com/hackathons/uiux-showdown-d3-2026-tech-fest-iiit-bhubaneswar-international-institute-of-information-technology-iiit-bhuba-1881125",
       whatAwaits: [
-        "User Journey Mapping",
-        "High-Fidelity Wireframing",
-        "Interactive Prototyping",
-        "Live Design Jury Critique"
+        "On-Spot Problem Statement Sprint",
+        "Figma Wireframes & Prototype",
+        "5-10 Min Live Jury Pitch",
+        "₹15,000 Cash Prize Pool"
       ],
       bannerBadge: "DESIGN SPRINT!"
     },
