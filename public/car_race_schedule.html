@@ -931,14 +931,33 @@
         scene.add(pylonL, pylonR);
       })();
 
-      const CHECKPOINT_COUNT = 5;
+      const CHECKPOINT_COUNT = 6;
       const CHECKPOINTS = [
         { u: 0.08, label: 'DAY 0 • 4 FEB', color: 0x38e8ff, isFinish: false, passed: false, pylons: [], strip: null },
-        { u: 0.28, label: 'DAY 1 • 5 FEB', color: 0xffe135, isFinish: false, passed: false, pylons: [], strip: null },
-        { u: 0.50, label: 'DAY 2 • 6 FEB', color: 0x5ef58d, isFinish: false, passed: false, pylons: [], strip: null },
-        { u: 0.72, label: 'DAY 3 • 7 FEB', color: 0xff8c88, isFinish: false, passed: false, pylons: [], strip: null },
-        { u: 0.94, label: 'FINISH • TBA',  color: 0xffffff, isFinish: true,  passed: false, pylons: [], strip: null }
+        { u: 0.25, label: 'DAY 1 • 5 FEB', color: 0xffe135, isFinish: false, passed: false, pylons: [], strip: null },
+        { u: 0.42, label: 'DAY 2 • 6 FEB', color: 0x5ef58d, isFinish: false, passed: false, pylons: [], strip: null },
+        { u: 0.59, label: 'DAY 3 • 7 FEB', color: 0xff8c88, isFinish: false, passed: false, pylons: [], strip: null },
+        { u: 0.76, label: 'TBA • BONUS',   color: 0xff8c00, isFinish: false, passed: false, pylons: [], strip: null },
+        { u: 0.94, label: 'FINISH LINE',   color: 0xffffff, isFinish: true,  passed: false, pylons: [], strip: null }
       ];
+
+      function makeCheckeredRoadTex() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const cx = c.getContext('2d');
+        const cols = 12;
+        const rows = 3;
+        const cw = c.width / cols;
+        const ch = c.height / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) {
+            cx.fillStyle = (r + col) % 2 === 0 ? '#ffffff' : '#111111';
+            cx.fillRect(col * cw, r * ch, cw + 1, ch + 1);
+          }
+        }
+        return new THREE.CanvasTexture(c);
+      }
 
       function makeGantrySignTex(text, hexColor, isFinish) {
         const c = document.createElement('canvas');
@@ -975,6 +994,19 @@
         const cp = CHECKPOINTS[i];
         const s = cp.u * TRACK_LENGTH;
         const frame = getTrackFrame(s);
+
+        // Proper checkered finish line strip on the road ONLY at the final end line
+        if (cp.isFinish) {
+          const finishLine = new THREE.Mesh(
+            new THREE.PlaneGeometry(ROAD_WIDTH, 4.2),
+            new THREE.MeshBasicMaterial({ map: makeCheckeredRoadTex() })
+          );
+          finishLine.rotation.x = -Math.PI / 2;
+          finishLine.rotation.z = -Math.atan2(frame.tangent.x, frame.tangent.z);
+          finishLine.position.copy(frame.point);
+          finishLine.position.y = 0.06;
+          scene.add(finishLine);
+        }
 
         const archGroup = new THREE.Group();
         const baseMat = new THREE.MeshBasicMaterial({ color: 0x2f3e46 });

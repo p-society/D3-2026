@@ -55,8 +55,8 @@ const CHECKPOINTS: CheckpointDef[] = [
   },
   {
     id: "day-1",
-    scrollU: 0.28 / MAX_TRACK_U,
-    trackU: 0.28,
+    scrollU: 0.25 / MAX_TRACK_U,
+    trackU: 0.25,
     kind: "main",
     shortLabel: "DAY 1",
     banner: "CHECKPOINT 1! +15s",
@@ -71,8 +71,8 @@ const CHECKPOINTS: CheckpointDef[] = [
   },
   {
     id: "day-2",
-    scrollU: 0.50 / MAX_TRACK_U,
-    trackU: 0.5,
+    scrollU: 0.42 / MAX_TRACK_U,
+    trackU: 0.42,
     kind: "main",
     shortLabel: "DAY 2",
     banner: "CHECKPOINT 2! +15s",
@@ -87,8 +87,8 @@ const CHECKPOINTS: CheckpointDef[] = [
   },
   {
     id: "day-3",
-    scrollU: 0.72 / MAX_TRACK_U,
-    trackU: 0.72,
+    scrollU: 0.59 / MAX_TRACK_U,
+    trackU: 0.59,
     kind: "main",
     shortLabel: "DAY 3",
     banner: "CHECKPOINT 3! FINAL LAP!",
@@ -104,14 +104,14 @@ const CHECKPOINTS: CheckpointDef[] = [
   },
   {
     id: "tba",
-    scrollU: 1.0,
-    trackU: 0.94,
-    kind: "finish",
+    scrollU: 0.76 / MAX_TRACK_U,
+    trackU: 0.76,
+    kind: "main",
     shortLabel: "TBA",
-    banner: "FINISH! // TBA VAULT",
+    banner: "CHECKPOINT 4 // TBA VAULT!",
     dateLabel: "DATE TBA",
     tagline: "SECRET BONUS DROP • TIMES SOON!",
-    accent: "#ffe135",
+    accent: "#ff8c00",
     events: [
       { id: "techxpo", hypeTag: "LIVE EXPO" },
       { id: "ground-zero", hypeTag: "RESCUE BOTS" },
@@ -121,6 +121,18 @@ const CHECKPOINTS: CheckpointDef[] = [
       { id: "mechlab-io", hypeTag: "TARS LAB" },
       { id: "bits-of-past", hypeTag: "RETRO JAM" },
     ],
+  },
+  {
+    id: "finish",
+    scrollU: 1.0,
+    trackU: 0.94,
+    kind: "finish",
+    shortLabel: "FINISH",
+    banner: "FINISH LINE REACHED!",
+    dateLabel: "END OF TRACK",
+    tagline: "ALL CHECKPOINTS CLEARED!",
+    accent: "#5ef58d",
+    events: [],
   },
 ];
 
@@ -198,8 +210,12 @@ export function PolePositionScheduleWorld() {
         setVisibleCpIdx(cpIdx);
         setMobileModalClosed(false);
 
-        // On phones / very short landscape viewports, stop momentum scroll right at the checkpoint
-        if (cpIdx !== null && (window.innerWidth < 768 || window.innerHeight < 540)) {
+        // On phones / very short landscape viewports, stop momentum scroll right at event checkpoints
+        if (
+          cpIdx !== null &&
+          CHECKPOINTS[cpIdx].kind !== "finish" &&
+          (window.innerWidth < 768 || window.innerHeight < 540)
+        ) {
           mobileModalOpenRef.current = true;
           scroller.style.overflowY = "hidden";
           scroller.scrollTop = CHECKPOINTS[cpIdx].scrollU * maxScroll;
@@ -210,7 +226,7 @@ export function PolePositionScheduleWorld() {
 
       if (cpIdx !== null && cpIdx !== lastTriggeredCpRef.current) {
         lastTriggeredCpRef.current = cpIdx;
-        playSfx(cpIdx === 4 ? "powerup" : "coin");
+        playSfx(cpIdx === CHECKPOINTS.length - 1 ? "powerup" : "coin");
         triggerBanner(CHECKPOINTS[cpIdx].banner);
       } else if (cpIdx === null) {
         lastTriggeredCpRef.current = null;
@@ -350,8 +366,50 @@ export function PolePositionScheduleWorld() {
           </div>
         )}
 
-        {/* DESKTOP / TABLET (md+ & normal height): BIGGER POLE POSITION PIT-BOARD CHECKPOINT CARDS */}
-        {activeCP && (
+        {/* FINISH LINE (ALL SCREENS — NO MODAL, NEVER CLIPS) */}
+        {activeCP && activeCP.kind === "finish" && (
+          <div className="pointer-events-none absolute inset-x-0 top-[clamp(4.4rem,10dvh,5.6rem)] bottom-[clamp(5.2rem,14dvh,6.5rem)] z-30 px-4 flex items-center justify-center">
+            <div
+              className="sky-card-boom pointer-events-auto relative bg-[#2f3e46] border-4 border-[#f2f2f2] px-5 sm:px-8 py-4 sm:py-6 text-center flex flex-col items-center gap-3 sm:gap-4 max-w-[min(92vw,26rem)] w-full overflow-hidden"
+              style={{ boxShadow: "0 8px 0 #d92b1e, 0 18px 36px rgba(0,0,0,0.6)" }}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-2.5 sm:h-3"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(90deg, #f2f2f2 0px, #f2f2f2 14px, #14161a 14px, #14161a 28px)",
+                }}
+              />
+              <Flag className="w-7 h-7 sm:w-8 sm:h-8 text-[#ffe135] mt-2 shrink-0" />
+              <p
+                className="font-pixel text-[clamp(12px,3.6vw,18px)] text-[#ffe135]"
+                style={{ textShadow: "2px 2px 0 #d92b1e" }}
+              >
+                FINISH LINE
+              </p>
+              <Link
+                href="/about"
+                onClick={() => playSfx("powerup")}
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-[#5ef58d] hover:bg-[#86efac] text-[#14161a] font-pixel text-[clamp(9px,2.5vw,12px)] font-bold border-4 border-[#f2f2f2] whitespace-nowrap"
+                style={{ boxShadow: "0 5px 0 #117e12" }}
+              >
+                <span>NEXT: ABOUT D³ FEST</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </Link>
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-2.5 sm:h-3"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(90deg, #f2f2f2 0px, #f2f2f2 14px, #14161a 14px, #14161a 28px)",
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeCP && activeCP.kind !== "finish" && (
           <div
             key={activeCP.id}
             className="hidden md:flex [@media(max-height:539px)]:hidden pointer-events-none absolute inset-x-0 top-[clamp(4.4rem,10dvh,5.6rem)] bottom-[clamp(4.8rem,12dvh,6rem)] z-25 px-5 flex-col items-center justify-start gap-[clamp(0.35rem,1.1dvh,0.75rem)] overflow-hidden"
@@ -372,11 +430,7 @@ export function PolePositionScheduleWorld() {
                 className="inline-flex items-center gap-1.5 font-pixel text-[clamp(7px,min(2.3vw,1.6dvh),12px)] font-bold text-[#14161a] px-2.5 py-1 border-2 border-[#f2f2f2] whitespace-nowrap"
                 style={{ backgroundColor: activeCP.accent }}
               >
-                {activeCP.kind === "finish" ? (
-                  <Flag className="w-3.5 h-3.5 shrink-0" />
-                ) : (
-                  <Zap className="w-3.5 h-3.5 shrink-0" />
-                )}
+                <Zap className="w-3.5 h-3.5 shrink-0" />
                 {activeCP.shortLabel} • {activeCP.dateLabel}
               </span>
               <span
@@ -539,33 +593,19 @@ export function PolePositionScheduleWorld() {
                 );
               })}
             </div>
-
-            {activeCP.kind === "finish" && (
-              <div className="pointer-events-auto shrink-0 pt-1">
-                <Link
-                  href="/about"
-                  onClick={() => playSfx("powerup")}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#5ef58d] hover:bg-[#86efac] text-[#14161a] font-pixel text-[9px] sm:text-[10px] font-bold border-4 border-[#f2f2f2]"
-                  style={{ boxShadow: "0 5px 0 #117e12" }}
-                >
-                  <span>NEXT: ABOUT D³ FEST</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            )}
           </div>
         )}
 
-        {/* MOBILE (< md or very short landscape): CHECKPOINT MODAL WITH CLOSE BUTTON SO USER CAN KEEP DRIVING */}
-        {activeCP && !mobileModalClosed && (
+        {/* MOBILE (< md or very short landscape): CHECKPOINT MODAL WITH CLOSE BUTTON (NEVER FOR FINISH) */}
+        {activeCP && activeCP.kind !== "finish" && !mobileModalClosed && (
           <div
-            className="flex md:hidden [@media(max-height:539px)]:flex fixed inset-0 z-40 items-center justify-center p-3 bg-black/80"
+            className="flex md:hidden [@media(max-height:539px)]:flex fixed inset-0 z-40 items-center justify-center pt-16 pb-20 px-3 bg-black/80"
             role="dialog"
             aria-modal="true"
             aria-label={`${activeCP.shortLabel} Schedule`}
           >
             <div
-              className="relative w-full max-w-md max-h-[82dvh] flex flex-col bg-[#2f3e46] border-4 border-[#f2f2f2] overflow-hidden"
+              className="relative w-full max-w-md max-h-full min-h-0 flex flex-col bg-[#2f3e46] border-4 border-[#f2f2f2] overflow-hidden"
               style={{
                 boxShadow: "0 7px 0 #d92b1e, 0 16px 32px rgba(0,0,0,0.65)",
               }}
@@ -575,24 +615,18 @@ export function PolePositionScheduleWorld() {
                 className="h-2.5 shrink-0"
                 style={{
                   backgroundImage:
-                    activeCP.kind === "finish"
-                      ? "repeating-linear-gradient(90deg, #f2f2f2 0px, #f2f2f2 12px, #14161a 12px, #14161a 24px)"
-                      : "repeating-linear-gradient(90deg, #d92b1e 0px, #d92b1e 16px, #f2f2f2 16px, #f2f2f2 32px)",
+                    "repeating-linear-gradient(90deg, #d92b1e 0px, #d92b1e 16px, #f2f2f2 16px, #f2f2f2 32px)",
                 }}
               />
 
               {/* Modal Header */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b-2 border-[#e8c820]/80 bg-[#243038]">
+              <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 border-b-2 border-[#e8c820]/80 bg-[#243038]">
                 <div className="min-w-0">
                   <span
                     className="inline-flex items-center gap-1 font-pixel text-[8px] font-bold text-[#14161a] px-2 py-0.5 border border-[#f2f2f2]"
                     style={{ backgroundColor: activeCP.accent }}
                   >
-                    {activeCP.kind === "finish" ? (
-                      <Flag className="w-3 h-3 shrink-0" />
-                    ) : (
-                      <Zap className="w-3 h-3 shrink-0" />
-                    )}
+                    <Zap className="w-3 h-3 shrink-0" />
                     {activeCP.shortLabel} • {activeCP.dateLabel}
                   </span>
                   <p
@@ -614,7 +648,7 @@ export function PolePositionScheduleWorld() {
               </div>
 
               {/* Events List */}
-              <div className="p-3 space-y-2.5 overflow-y-auto flex-1">
+              <div className="p-3 space-y-2.5 overflow-y-auto min-h-0 flex-1">
                 {activeCP.events.map((meta) => {
                   const ev = eventMap.get(meta.id);
                   if (!ev) return null;
@@ -692,26 +726,15 @@ export function PolePositionScheduleWorld() {
               </div>
 
               {/* Modal Footer */}
-              <div className="px-3.5 py-2.5 bg-[#243038] border-t-2 border-[#e8c820]/80 flex items-center justify-between gap-2">
-                {activeCP.kind === "finish" ? (
-                  <Link
-                    href="/about"
-                    onClick={() => playSfx("powerup")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#5ef58d] text-[#14161a] font-pixel text-[7.5px] sm:text-[8px] font-bold border-2 border-[#f2f2f2] whitespace-nowrap"
-                  >
-                    <span>NEXT: ABOUT D³</span>
-                    <ArrowRight className="w-3 h-3 shrink-0" />
-                  </Link>
-                ) : (
-                  <Link
-                    href="/events"
-                    onClick={() => playSfx("blip")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f04e14] text-white font-pixel text-[7.5px] sm:text-[8px] font-bold border-2 border-[#f2f2f2] whitespace-nowrap"
-                  >
-                    <span>EVENTS</span>
-                    <ArrowRight className="w-3 h-3 shrink-0" />
-                  </Link>
-                )}
+              <div className="shrink-0 px-3.5 py-2.5 bg-[#243038] border-t-2 border-[#e8c820]/80 flex items-center justify-between gap-2">
+                <Link
+                  href="/events"
+                  onClick={() => playSfx("blip")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f04e14] text-white font-pixel text-[7.5px] sm:text-[8px] font-bold border-2 border-[#f2f2f2] whitespace-nowrap"
+                >
+                  <span>EVENTS</span>
+                  <ArrowRight className="w-3 h-3 shrink-0" />
+                </Link>
                 <button
                   type="button"
                   onClick={closeMobileModal}
