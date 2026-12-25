@@ -2124,14 +2124,14 @@ export function PacManMaze() {
           </div>
         )}
 
-        {/* Next Section Button -> About D³ */}
+        {/* Next Section Button -> Fest Schedule */}
         <div className="flex justify-center pt-4">
           <Link
-            href="/about"
+            href="/schedule"
             onClick={() => playSfx("powerup")}
             className="px-7 py-4 bg-[#020312] hover:bg-[#0b1033] border-4 border-[#ffff00] text-[#ffff00] font-pixel text-xs sm:text-sm shadow-[0_0_24px_rgba(255,255,0,0.35)] transition-all"
           >
-            NEXT: ABOUT D³ FEST →
+            NEXT: FEST SCHEDULE →
           </Link>
         </div>
       </div>

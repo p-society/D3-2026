@@ -190,8 +190,8 @@ export function PolePositionScheduleWorld() {
         setVisibleCpIdx(cpIdx);
         setMobileModalClosed(false);
 
-        // On mobile, stop momentum scroll right at the checkpoint when the modal opens
-        if (cpIdx !== null && window.innerWidth < 640) {
+        // On phones / very short landscape viewports, stop momentum scroll right at the checkpoint
+        if (cpIdx !== null && (window.innerWidth < 768 || window.innerHeight < 540)) {
           mobileModalOpenRef.current = true;
           scroller.style.overflowY = "hidden";
           scroller.scrollTop = CHECKPOINTS[cpIdx].scrollU * maxScroll;
@@ -342,11 +342,11 @@ export function PolePositionScheduleWorld() {
           </div>
         )}
 
-        {/* DESKTOP (sm+): BIGGER POLE POSITION PIT-BOARD CHECKPOINT CARDS */}
+        {/* DESKTOP / TABLET (md+ & normal height): BIGGER POLE POSITION PIT-BOARD CHECKPOINT CARDS */}
         {activeCP && (
           <div
             key={activeCP.id}
-            className="hidden sm:flex pointer-events-none absolute inset-x-0 top-[clamp(4.4rem,10dvh,5.6rem)] bottom-[clamp(4.8rem,12dvh,6rem)] z-25 px-5 flex-col items-center justify-start gap-[clamp(0.35rem,1.1dvh,0.75rem)] overflow-hidden"
+            className="hidden md:flex [@media(max-height:539px)]:hidden pointer-events-none absolute inset-x-0 top-[clamp(4.4rem,10dvh,5.6rem)] bottom-[clamp(4.8rem,12dvh,6rem)] z-25 px-5 flex-col items-center justify-start gap-[clamp(0.35rem,1.1dvh,0.75rem)] overflow-hidden"
           >
             {/* Big Floating Grand-Prix Gantry Banner */}
             <div
@@ -531,13 +531,27 @@ export function PolePositionScheduleWorld() {
                 );
               })}
             </div>
+
+            {activeCP.kind === "finish" && (
+              <div className="pointer-events-auto shrink-0 pt-1">
+                <Link
+                  href="/about"
+                  onClick={() => playSfx("powerup")}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#5ef58d] hover:bg-[#86efac] text-[#14161a] font-pixel text-[9px] sm:text-[10px] font-bold border-4 border-[#f2f2f2]"
+                  style={{ boxShadow: "0 5px 0 #117e12" }}
+                >
+                  <span>NEXT: ABOUT D³ FEST</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
           </div>
         )}
 
-        {/* PHONE (< sm): CHECKPOINT MODAL WITH CLOSE BUTTON SO USER CAN KEEP DRIVING */}
+        {/* MOBILE (< md or very short landscape): CHECKPOINT MODAL WITH CLOSE BUTTON SO USER CAN KEEP DRIVING */}
         {activeCP && !mobileModalClosed && (
           <div
-            className="sm:hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-black/80"
+            className="flex md:hidden [@media(max-height:539px)]:flex fixed inset-0 z-40 items-center justify-center p-3 bg-black/80"
             role="dialog"
             aria-modal="true"
             aria-label={`${activeCP.shortLabel} Schedule`}
@@ -671,18 +685,29 @@ export function PolePositionScheduleWorld() {
 
               {/* Modal Footer */}
               <div className="px-3.5 py-2.5 bg-[#243038] border-t-2 border-[#e8c820]/80 flex items-center justify-between gap-2">
-                <Link
-                  href="/events"
-                  onClick={() => playSfx("blip")}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#f04e14] text-white font-pixel text-[8px] font-bold border-2 border-[#f2f2f2]"
-                >
-                  <span>EVENTS ARENA</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
+                {activeCP.kind === "finish" ? (
+                  <Link
+                    href="/about"
+                    onClick={() => playSfx("powerup")}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#5ef58d] text-[#14161a] font-pixel text-[7.5px] sm:text-[8px] font-bold border-2 border-[#f2f2f2] whitespace-nowrap"
+                  >
+                    <span>NEXT: ABOUT D³</span>
+                    <ArrowRight className="w-3 h-3 shrink-0" />
+                  </Link>
+                ) : (
+                  <Link
+                    href="/events"
+                    onClick={() => playSfx("blip")}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f04e14] text-white font-pixel text-[7.5px] sm:text-[8px] font-bold border-2 border-[#f2f2f2] whitespace-nowrap"
+                  >
+                    <span>EVENTS</span>
+                    <ArrowRight className="w-3 h-3 shrink-0" />
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={closeMobileModal}
-                  className="px-3 py-1.5 bg-[#ffe135] text-[#14161a] font-pixel text-[8px] font-bold border-2 border-[#f2f2f2] cursor-pointer"
+                  className="px-2.5 py-1.5 bg-[#ffe135] text-[#14161a] font-pixel text-[7.5px] sm:text-[8px] font-bold border-2 border-[#f2f2f2] cursor-pointer whitespace-nowrap"
                 >
                   KEEP DRIVING
                 </button>

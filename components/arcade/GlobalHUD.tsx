@@ -109,68 +109,67 @@ export function GlobalHUD() {
           </Link>
         </div>
 
-        {/* Center: Direct 7-World Quick Nav (xl+ only so it never overlaps Logo on 1024px) */}
+        {/* Center: Direct Quick Nav (xl+ only so it never overlaps Logo on 1024px) */}
         <nav
           className="hidden xl:flex items-center gap-1 min-w-0"
           aria-label="World Navigation"
         >
           {WORLDS.map((w) => {
-            const active = w.id === currentWorld.id;
+            const scheduleActive = pathname.startsWith("/schedule");
+            const active = w.id === currentWorld.id && !scheduleActive;
             return (
-              <Link
-                key={w.id}
-                href={w.href}
-                onClick={() => playSfx("blip")}
-                className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
-                  active
-                    ? isLightHud
-                      ? "text-white font-bold scale-105"
-                      : "text-black font-bold scale-105"
-                    : isLightHud
-                    ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
-                    : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: w.accent,
-                        borderColor: "#ffffff",
-                        boxShadow: `0 0 12px ${w.accent}80`,
-                      }
-                    : undefined
-                }
-              >
-                {w.shortName}
-              </Link>
+              <React.Fragment key={w.id}>
+                <Link
+                  href={w.href}
+                  onClick={() => playSfx("blip")}
+                  className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
+                    active
+                      ? isLightHud
+                        ? "text-white font-bold scale-105"
+                        : "text-black font-bold scale-105"
+                      : isLightHud
+                      ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
+                      : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
+                  }`}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: w.accent,
+                          borderColor: "#ffffff",
+                          boxShadow: `0 0 12px ${w.accent}80`,
+                        }
+                      : undefined
+                  }
+                >
+                  {w.shortName}
+                </Link>
+                {w.id === "events" && (
+                  <Link
+                    href="/schedule"
+                    onClick={() => playSfx("blip")}
+                    className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
+                      scheduleActive
+                        ? "text-black font-bold scale-105"
+                        : isLightHud
+                        ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
+                        : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
+                    }`}
+                    style={
+                      scheduleActive
+                        ? {
+                            backgroundColor: "#ffe135",
+                            borderColor: "#ffffff",
+                            boxShadow: "0 0 12px #ffe13580",
+                          }
+                        : undefined
+                    }
+                  >
+                    SCHEDULE
+                  </Link>
+                )}
+              </React.Fragment>
             );
           })}
-          {(() => {
-            const scheduleActive = pathname.startsWith("/schedule");
-            return (
-              <Link
-                href="/schedule"
-                onClick={() => playSfx("blip")}
-                className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
-                  scheduleActive
-                    ? "text-black font-bold scale-105"
-                    : isLightHud
-                    ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
-                    : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
-                }`}
-                style={
-                  scheduleActive
-                    ? {
-                        backgroundColor: "#ffe135",
-                        borderColor: "#ffffff",
-                        boxShadow: "0 0 12px #ffe13580",
-                      }
-                    : undefined
-                }
-              >
-                SCHEDULE
-              </Link>
-            );
-          })()}
         </nav>
 
         {/* Right: HUD Stats (Coins, Profile, Audio, World Select) */}
