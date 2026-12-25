@@ -308,6 +308,22 @@ export function PacManMaze() {
   const [hudLives, setHudLives] = useState(3);
   const [hudLevel, setHudLevel] = useState(1);
   const [mobileGameOpen, setMobileGameOpen] = useState(false);
+
+  // Lock page scroll while mobile Pac-Man overlay is open so Chrome's top bar stays fixed
+  useEffect(() => {
+    if (!mobileGameOpen) return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyTouch = document.body.style.touchAction;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.touchAction = "none";
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.touchAction = prevBodyTouch;
+    };
+  }, [mobileGameOpen]);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [onlySaved, setOnlySaved] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
