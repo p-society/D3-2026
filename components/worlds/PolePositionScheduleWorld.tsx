@@ -145,6 +145,7 @@ export function PolePositionScheduleWorld() {
 
   const [visibleCpIdx, setVisibleCpIdx] = useState<number | null>(null);
   const [mobileModalClosed, setMobileModalClosed] = useState(false);
+  const [atTrackEnd, setAtTrackEnd] = useState(false);
   const [bannerText, setBannerText] = useState<string | null>(null);
   const mobileModalOpenRef = useRef(false);
 
@@ -170,6 +171,7 @@ export function PolePositionScheduleWorld() {
 
     let rafId: number | null = null;
     let prevCpIdx: number | null = null;
+    let prevAtEnd = false;
 
     const flushScroll = () => {
       rafId = null;
@@ -180,6 +182,12 @@ export function PolePositionScheduleWorld() {
       );
       const pct = Math.min(1, Math.max(0, scroller.scrollTop / maxScroll));
       scrollPctRef.current = pct;
+
+      const isEnd = pct >= 0.968;
+      if (isEnd !== prevAtEnd) {
+        prevAtEnd = isEnd;
+        setAtTrackEnd(isEnd);
+      }
 
       // Drive the exact 3D car_race.html Three.js game once per animation frame
       sendToGame({ type: "RACE_PROGRESS", u: pct * MAX_TRACK_U });
@@ -718,6 +726,33 @@ export function PolePositionScheduleWorld() {
 
         {/* BOTTOM QUICK-JUMP CHECKPOINT BAR */}
         <div className="absolute bottom-2.5 sm:bottom-3.5 inset-x-0 z-30 px-2 sm:px-4 flex flex-col items-center gap-1.5 pointer-events-none">
+          {atTrackEnd && mobileModalClosed && (
+            <div
+              className="pointer-events-auto flex md:hidden [@media(max-height:539px)]:flex flex-wrap items-center justify-center gap-2 bg-[#2f3e46] border-2 border-[#f2f2f2] px-3 py-2 mb-0.5 max-w-[95vw] relative overflow-hidden"
+              style={{ boxShadow: "0 4px 0 #d92b1e" }}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-1.5"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(90deg, #f2f2f2 0px, #f2f2f2 8px, #14161a 8px, #14161a 16px)",
+                }}
+              />
+              <span className="inline-flex items-center gap-1 font-pixel text-[8px] text-[#ffe135] pt-0.5 whitespace-nowrap">
+                <Flag className="w-3 h-3 shrink-0" />
+                END OF TRACK
+              </span>
+              <Link
+                href="/about"
+                onClick={() => playSfx("powerup")}
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#5ef58d] hover:bg-[#86efac] text-[#14161a] font-pixel text-[8px] font-bold border-2 border-[#f2f2f2] whitespace-nowrap mt-0.5"
+              >
+                <span>NEXT: ABOUT D³</span>
+                <ArrowRight className="w-3 h-3 shrink-0" />
+              </Link>
+            </div>
+          )}
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 sm:gap-2 bg-[#0e1826]/88 border-2 border-white rounded-md px-2 py-1.5 shadow-[0_4px_0_rgba(0,0,0,0.65)]">
             {CHECKPOINTS.map((cp, idx) => {
               const active = visibleCpIdx === idx;
@@ -741,7 +776,9 @@ export function PolePositionScheduleWorld() {
             })}
           </div>
           <span className="font-pixel text-[7px] sm:text-[8px] text-white drop-shadow-[1px_1px_0_#000] bg-black/45 px-2.5 py-0.5 rounded-full">
-            ↕ {activeCP ? "SCROLL TO KEEP DRIVING" : "DRIVING TO NEXT CHECKPOINT..."}
+            {atTrackEnd
+              ? "🏁 FINISH LINE REACHED • END OF TRACK"
+              : `↕ ${activeCP ? "SCROLL TO KEEP DRIVING" : "DRIVING TO NEXT CHECKPOINT..."}`}
           </span>
         </div>
       </div>
