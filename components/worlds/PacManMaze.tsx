@@ -97,12 +97,12 @@ const EXAGGERATED_EVENT_LINES: Record<
 > = {
   "craft-n-code": {
     line: "24 HOURS! ZERO SLEEP! PURE CODE CHAOS!!",
-    shortDesc: "National 6-state hackathon for builders & sleepless innovators.",
+    shortDesc: "National 16-state hackathon for builders & sleepless innovators.",
     ghostColor: "#ff0000",
   },
   "code-kombat": {
-    line: "1V1 ALGORITHMIC DEATHMATCH!!",
-    shortDesc: "Live elimination coding duels on the giant auditorium screen.",
+    line: "ICPC-STYLE ALGO SHOWDOWN!!",
+    shortDesc: "3-member teams battle through 3-hour ICPC-style coding finals.",
     ghostColor: "#ffb8ff",
   },
   techxpo: {
@@ -122,7 +122,7 @@ const EXAGGERATED_EVENT_LINES: Record<
   },
   "bot-bowl": {
     line: "HIGH-VOLTAGE ROBO-SOCCER CARNAGE!!",
-    shortDesc: "Custom combat bots slam, dribble & score at full torque.",
+    shortDesc: "Custom soccer bots dribble, pass & score at full torque.",
     ghostColor: "#ff0000",
   },
   flytron: {
@@ -132,7 +132,7 @@ const EXAGGERATED_EVENT_LINES: Record<
   },
   "robo-rash": {
     line: "ALL-TERRAIN METAL FURY ROAD!!",
-    shortDesc: "Endurance rover gauntlet across mud, ramps & brutal twists.",
+    shortDesc: "Endurance rover gauntlet across gravel, ramps & brutal twists.",
     ghostColor: "#ffb852",
   },
   "ground-zero": {
@@ -308,6 +308,22 @@ export function PacManMaze() {
   const [hudLives, setHudLives] = useState(3);
   const [hudLevel, setHudLevel] = useState(1);
   const [mobileGameOpen, setMobileGameOpen] = useState(false);
+
+  // Lock page scroll while mobile Pac-Man overlay is open so Chrome's top bar stays fixed
+  useEffect(() => {
+    if (!mobileGameOpen) return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyTouch = document.body.style.touchAction;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.touchAction = "none";
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.touchAction = prevBodyTouch;
+    };
+  }, [mobileGameOpen]);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [onlySaved, setOnlySaved] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
@@ -2108,14 +2124,14 @@ export function PacManMaze() {
           </div>
         )}
 
-        {/* Next Section Button -> About D³ */}
+        {/* Next Section Button -> Fest Schedule */}
         <div className="flex justify-center pt-4">
           <Link
-            href="/about"
+            href="/schedule"
             onClick={() => playSfx("powerup")}
             className="px-7 py-4 bg-[#020312] hover:bg-[#0b1033] border-4 border-[#ffff00] text-[#ffff00] font-pixel text-xs sm:text-sm shadow-[0_0_24px_rgba(255,255,0,0.35)] transition-all"
           >
-            NEXT: ABOUT D³ FEST →
+            NEXT: FEST SCHEDULE →
           </Link>
         </div>
       </div>
@@ -2350,7 +2366,7 @@ export function PacManMaze() {
                 {selectedEvent.description}
               </p>
 
-              {/* Maze Telemetry Grid: Venue | Prize (or Time for non-competitions) | Date in one line */}
+              {/* Maze Telemetry Grid: Venue | Prize (or Time for non-competitions) | Date (+ Time for competitions) */}
               <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 bg-black p-[clamp(0.45rem,1.3dvh,0.8rem)] border-2 border-[#2121ff] font-vt323 text-[clamp(1rem,min(4.4vw,2.8dvh),1.4rem)] text-white mb-[clamp(0.4rem,1.3dvh,1rem)]">
                 <div className="flex items-center gap-1.5">
                   <MapPin className="w-4 h-4 text-[#ffb852] shrink-0" />
@@ -2360,21 +2376,35 @@ export function PacManMaze() {
                 {selectedEvent.category === "Workshops & Tech Talk" ||
                 selectedEvent.category === "Ceremonies" ||
                 selectedEvent.id === "experience-center" ? (
-                  <div className="flex items-center gap-1.5 text-[#ffff00]">
-                    <Clock className="w-4 h-4 shrink-0" />
-                    <span>Time: {selectedEvent.time || "TBA"}</span>
-                  </div>
+                  <>
+                    <div className="flex items-center gap-1.5 text-[#ffff00]">
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <span>Time: {selectedEvent.time || "TBA"}</span>
+                    </div>
+                    <span className="text-[#2121ff] select-none">|</span>
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-4 h-4 text-[#00ffff] shrink-0" />
+                      <span>{selectedEvent.date}</span>
+                    </div>
+                  </>
                 ) : (
-                  <div className="flex items-center gap-1.5 text-[#ffff00]">
-                    <Trophy className="w-4 h-4 shrink-0" />
-                    <span>Prize: {selectedEvent.prize || "TBA"}</span>
-                  </div>
+                  <>
+                    <div className="flex items-center gap-1.5 text-[#ffff00]">
+                      <Trophy className="w-4 h-4 shrink-0" />
+                      <span>Prize: {selectedEvent.prize || "TBA"}</span>
+                    </div>
+                    <span className="text-[#2121ff] select-none">|</span>
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-4 h-4 text-[#00ffff] shrink-0" />
+                      <span>{selectedEvent.date}</span>
+                    </div>
+                    <span className="text-[#2121ff] select-none">|</span>
+                    <div className="flex items-center gap-1.5 text-[#ffb852]">
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <span>{selectedEvent.time || "TBA"}</span>
+                    </div>
+                  </>
                 )}
-                <span className="text-[#2121ff] select-none">|</span>
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[#00ffff] shrink-0" />
-                  <span>{selectedEvent.date}</span>
-                </div>
               </div>
 
               {/* What Awaits Pellet List */}

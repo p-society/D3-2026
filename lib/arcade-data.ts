@@ -423,7 +423,7 @@ export const PARTNERS_DATA: PartnerProfile[] = [
     accent: "#00f0ff",
     highlights: [
       "24-Hour National Hackathon",
-      "ICPC-Style 1v1 Coding Battles",
+      "ICPC-Style Team Coding Battles",
       "Cybersecurity CTF & Design Sprints",
     ],
     links: [

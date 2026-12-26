@@ -109,68 +109,71 @@ export function GlobalHUD() {
           </Link>
         </div>
 
-        {/* Center: Direct 7-World Quick Nav (xl+ only so it never overlaps Logo on 1024px) */}
+        {/* Center: Direct Quick Nav (xl+ only so it never overlaps Logo on 1024px) */}
         <nav
           className="hidden xl:flex items-center gap-1 min-w-0"
           aria-label="World Navigation"
         >
           {WORLDS.map((w) => {
-            const active = w.id === currentWorld.id;
+            const scheduleActive = pathname.startsWith("/schedule");
+            const active = w.id === currentWorld.id && !scheduleActive;
             return (
-              <Link
-                key={w.id}
-                href={w.href}
-                onClick={() => playSfx("blip")}
-                className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
-                  active
-                    ? isLightHud
-                      ? "text-white font-bold scale-105"
-                      : "text-black font-bold scale-105"
-                    : isLightHud
-                    ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
-                    : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: w.accent,
-                        borderColor: "#ffffff",
-                        boxShadow: `0 0 12px ${w.accent}80`,
-                      }
-                    : undefined
-                }
-              >
-                {w.shortName}
-              </Link>
+              <React.Fragment key={w.id}>
+                <Link
+                  href={w.href}
+                  onClick={() => playSfx("blip")}
+                  className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
+                    active
+                      ? isLightHud
+                        ? "text-white font-bold scale-105"
+                        : "text-black font-bold scale-105"
+                      : isLightHud
+                      ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
+                      : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
+                  }`}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: w.accent,
+                          borderColor: "#ffffff",
+                          boxShadow: `0 0 12px ${w.accent}80`,
+                        }
+                      : undefined
+                  }
+                >
+                  {w.shortName}
+                </Link>
+                {w.id === "events" && (
+                  <Link
+                    href="/schedule"
+                    onClick={() => playSfx("blip")}
+                    className={`px-2.5 py-1.5 font-pixel text-[9px] uppercase tracking-wider border transition-all ${
+                      scheduleActive
+                        ? "text-black font-bold scale-105"
+                        : isLightHud
+                        ? "bg-white text-slate-800 border-slate-300 hover:border-slate-900"
+                        : "bg-black/50 text-zinc-200 border-white/15 hover:border-white/60 hover:text-white"
+                    }`}
+                    style={
+                      scheduleActive
+                        ? {
+                            backgroundColor: "#ffe135",
+                            borderColor: "#ffffff",
+                            boxShadow: "0 0 12px #ffe13580",
+                          }
+                        : undefined
+                    }
+                  >
+                    SCHEDULE
+                  </Link>
+                )}
+              </React.Fragment>
             );
           })}
         </nav>
 
-        {/* Right: HUD Stats (Lives, Coins, Profile, Audio, World Select) */}
+        {/* Right: HUD Stats (Coins, Profile, Audio, World Select) */}
         <div className="flex items-center gap-1 min-[380px]:gap-1.5 sm:gap-2 shrink-0">
-          {/* Decorative Lives (3 Hearts) */}
-          <div
-            className="hidden md:flex items-center gap-0.5 px-2 py-1 bg-black/50 border border-white/15"
-            title="Player Lives"
-            aria-label="3 Lives"
-          >
-            {[0, 1, 2].map((i) => (
-              <svg
-                key={i}
-                viewBox="0 0 10 9"
-                width={13}
-                height={12}
-                shapeRendering="crispEdges"
-              >
-                <path
-                  d="M1 1h3v1h2V1h3v3H8v2H6v2H4V6H2V4H1V1z"
-                  fill="#ef4444"
-                />
-                <rect x="2" y="2" width="1" height="1" fill="#fca5a5" />
-              </svg>
-            ))}
-          </div>
-
           {/* Coin Counter */}
           <button
             type="button"
