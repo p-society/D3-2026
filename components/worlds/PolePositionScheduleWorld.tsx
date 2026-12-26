@@ -67,6 +67,7 @@ const CHECKPOINTS: CheckpointDef[] = [
       { id: "craft-n-code", hypeTag: "FLAGSHIP HACKATHON", durationBadge: "RUNS 5–6 FEB" },
       { id: "ctf-arena", hypeTag: "CYBER WARFARE", durationBadge: "RUNS 5–7 FEB" },
       { id: "robo-rash", hypeTag: "ALL-TERRAIN RUSH" },
+      { id: "quantfest", hypeTag: "ALGO TRADING" },
     ],
   },
   {
@@ -93,12 +94,11 @@ const CHECKPOINTS: CheckpointDef[] = [
     shortLabel: "DAY 3",
     banner: "CHECKPOINT 3! FINAL LAP!",
     dateLabel: "7 FEB 2027",
-    tagline: "ALGOS • PIXELS • ALPHA!",
+    tagline: "ALGOS • PIXELS • FINALE!",
     accent: "#ff8c88",
     events: [
-      { id: "code-kombat", hypeTag: "1V1 KO DUELS" },
+      { id: "code-kombat", hypeTag: "ICPC-STYLE FINALE" },
       { id: "ui-ux-showdown", hypeTag: "DESIGN SPRINT" },
-      { id: "quantfest", hypeTag: "ALGO TRADING" },
       { id: "closing-ceremony", hypeTag: "GRAND FINALE" },
     ],
   },
@@ -152,6 +152,7 @@ export function PolePositionScheduleWorld() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollPctRef = useRef(0);
+  const prevCpIdxRef = useRef<number | null>(null);
   const lastTriggeredCpRef = useRef<number | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
 
@@ -182,7 +183,6 @@ export function PolePositionScheduleWorld() {
     if (!scroller) return;
 
     let rafId: number | null = null;
-    let prevCpIdx: number | null = null;
     let prevAtEnd = false;
 
     const flushScroll = () => {
@@ -205,8 +205,8 @@ export function PolePositionScheduleWorld() {
       sendToGame({ type: "RACE_PROGRESS", u: pct * MAX_TRACK_U });
 
       const cpIdx = getVisibleCheckpointIndex(pct);
-      if (cpIdx !== prevCpIdx) {
-        prevCpIdx = cpIdx;
+      if (cpIdx !== prevCpIdxRef.current) {
+        prevCpIdxRef.current = cpIdx;
         setVisibleCpIdx(cpIdx);
         setMobileModalClosed(false);
 
@@ -316,18 +316,41 @@ export function PolePositionScheduleWorld() {
     setMobileModalClosed(true);
   }, [playSfx]);
 
-  const jumpToCheckpoint = useCallback((idx: number) => {
-    const scroller = scrollContainerRef.current;
-    if (!scroller) return;
-    mobileModalOpenRef.current = false;
-    scroller.style.overflowY = "auto";
-    const cp = CHECKPOINTS[idx];
-    const maxScroll = Math.max(
-      1,
-      scroller.scrollHeight - scroller.clientHeight
-    );
-    scroller.scrollTo({ top: cp.scrollU * maxScroll, behavior: "smooth" });
-  }, []);
+  const jumpToCheckpoint = useCallback(
+    (idx: number) => {
+      const scroller = scrollContainerRef.current;
+      if (!scroller) return;
+      const cp = CHECKPOINTS[idx];
+      const maxScroll = Math.max(
+        1,
+        scroller.scrollHeight - scroller.clientHeight
+      );
+      const targetTop = cp.scrollU * maxScroll;
+
+      // Explicitly sync and reopen the selected checkpoint (even if it is already current
+      // and snapping/scrolling emits no scroll event).
+      prevCpIdxRef.current = idx;
+      lastTriggeredCpRef.current = idx;
+      setVisibleCpIdx(idx);
+      setMobileModalClosed(false);
+
+      if (
+        cp.kind !== "finish" &&
+        (window.innerWidth < 768 || window.innerHeight < 540)
+      ) {
+        mobileModalOpenRef.current = true;
+        scroller.style.overflowY = "hidden";
+        scroller.scrollTop = targetTop;
+        scrollPctRef.current = cp.scrollU;
+        sendToGame({ type: "RACE_PROGRESS", u: cp.scrollU * MAX_TRACK_U });
+      } else {
+        mobileModalOpenRef.current = false;
+        scroller.style.overflowY = "auto";
+        scroller.scrollTo({ top: targetTop, behavior: "smooth" });
+      }
+    },
+    [sendToGame]
+  );
 
   const activeCP = visibleCpIdx !== null ? CHECKPOINTS[visibleCpIdx] : null;
 
@@ -577,17 +600,19 @@ export function PolePositionScheduleWorld() {
                         {ev.venue}
                       </span>
                       <span className="text-[#f2f2f2]/50">|</span>
-                      {isNonComp ? (
-                        <span className="inline-flex items-center gap-1 text-[#ffe135]">
-                          <Clock className="w-3.5 h-3.5 shrink-0" />
-                          {ev.time || "TBA"}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[#ffe135]">
-                          <Trophy className="w-3.5 h-3.5 shrink-0" />
-                          {ev.prize || "TBA"}
-                        </span>
+                      {!isNonComp && (
+                        <>
+                          <span className="inline-flex items-center gap-1 text-[#ffe135]">
+                            <Trophy className="w-3.5 h-3.5 shrink-0" />
+                            {ev.prize || "TBA"}
+                          </span>
+                          <span className="text-[#f2f2f2]/50">|</span>
+                        </>
                       )}
+                      <span className="inline-flex items-center gap-1 text-[#ffe135]">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        {ev.time || "TBA"}
+                      </span>
                     </div>
                   </div>
                 );
@@ -708,17 +733,19 @@ export function PolePositionScheduleWorld() {
                           {ev.venue}
                         </span>
                         <span className="text-white/40">|</span>
-                        {isNonComp ? (
-                          <span className="inline-flex items-center gap-1 text-[#ffe135]">
-                            <Clock className="w-3 h-3" />
-                            {ev.time || "TBA"}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[#ffe135]">
-                            <Trophy className="w-3 h-3" />
-                            {ev.prize || "TBA"}
-                          </span>
+                        {!isNonComp && (
+                          <>
+                            <span className="inline-flex items-center gap-1 text-[#ffe135]">
+                              <Trophy className="w-3 h-3" />
+                              {ev.prize || "TBA"}
+                            </span>
+                            <span className="text-white/40">|</span>
+                          </>
                         )}
+                        <span className="inline-flex items-center gap-1 text-[#ffe135]">
+                          <Clock className="w-3 h-3" />
+                          {ev.time || "TBA"}
+                        </span>
                       </div>
                     </div>
                   );

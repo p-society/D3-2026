@@ -1092,7 +1092,7 @@ export function DonkeyKongWorld() {
                   tag: "ENTER THE ARENA",
                   color: "#ff55a3",
                   lift: "lg:-translate-y-4",
-                  desc: "Step into 24-hour hackathons, 1v1 algorithmic duels, combat bot battles, and cyber CTF arenas.",
+                  desc: "Step into 24-hour hackathons, ICPC-style team coding battles, soccer bot arenas, and cyber CTF challenges.",
                 },
                 {
                   step: "03",
@@ -1221,7 +1221,7 @@ export function DonkeyKongWorld() {
                       The Automation &amp; Robotics Society (TARS)
                     </h3>
                     <p className="font-vt323 text-lg sm:text-2xl lg:text-[26px] text-white leading-[1.15]">
-                      Combat bots, autonomous drones &amp; IoT showcases.
+                      Soccer bots, autonomous drones &amp; IoT showcases.
                     </p>
                   </div>
                 </div>
