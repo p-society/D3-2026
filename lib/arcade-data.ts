@@ -610,12 +610,8 @@ export const PARTNERS_DATA: PartnerProfile[] = [
     accent: "#06b6d4",
     highlights: ["IIIT Kalyani (West Bengal)", "Saksham Jaiswal (Organiser/Lead)"],
     links: [
-      { label: "Community", url: "https://gdg.community.dev/gdg-on-campus-indian-institute-of-information-technology-kalyani-india/" },
       { label: "LinkedIn", url: "https://www.linkedin.com/company/gdg-iiit-kalyani/?viewAsMember=true" },
       { label: "Instagram", url: "https://www.instagram.com/gdgiiitkalyani/?next=%2F" },
-      { label: "X", url: "https://x.com/gdsciiitkalyani" },
-      { label: "Discord", url: "https://discord.gg/BP6rPGfujM" },
-      { label: "Linktree", url: "https://gdgiiitk.bio.link/" },
     ],
   },
   {
