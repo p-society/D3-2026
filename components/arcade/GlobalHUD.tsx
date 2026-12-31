@@ -164,7 +164,7 @@ export function GlobalHUD() {
                         : undefined
                     }
                   >
-                    SCHEDULE
+                    Schedule
                   </Link>
                 )}
               </React.Fragment>
@@ -183,6 +183,7 @@ export function GlobalHUD() {
             }}
             className="flex items-center gap-1 min-[380px]:gap-1.5 px-1.5 min-[380px]:px-2 sm:px-2.5 py-1 bg-black/70 border border-[#ffe600]/70 hover:border-[#ffe600] text-[#ffe600] font-pixel text-[9px] min-[380px]:text-[10px] cursor-pointer"
             title="View Coins & Shop"
+            aria-label={`Coins: ${hydrated ? state.coins : 0}. Open Player Profile`}
           >
             <svg
               viewBox="0 0 12 12"
